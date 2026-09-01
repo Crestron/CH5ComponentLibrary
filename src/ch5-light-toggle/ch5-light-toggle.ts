@@ -2,6 +2,7 @@ import { Ch5LightBaseClass } from "../ch5-light-base/ch5-light-base-class";
 import { ICh5LightPropertySettings } from "../ch5-light-base/ch5-light-properties";
 import { Ch5LightSignal, TCh5LightSignalType } from "../ch5-light-base/ch5-light-signal";
 import { Ch5LightPressable } from "../ch5-light-base/ch5-light-pressable";
+import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-registry";
 
 // See ch5-light-toggle.md (same folder) for the full design reference: class
 // hierarchy, signal wiring lifecycle, lazy DOM creation pattern, and the
@@ -16,18 +17,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
 	public static readonly ORIENTATIONS: readonly string[] = ['horizontal', 'vertical'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
-
-	private static readonly OBSERVED_ATTRIBUTES = [
-		'label',
-		'labelon',
-		'labeloff',
-		'iconon',
-		'iconoff',
-		'value',
-		'receivestatevalue',
-		'receivestatelabel',
-		'sendeventonclick'
-	];
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -45,6 +34,14 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		{ name: 'receiveStateLabel', default: '', type: 'string', contractName: true },
 		{ name: 'sendEventOnClick', default: '', type: 'string', contractName: true }
 	];
+
+	/**
+	 * Auto-generated from PROPERTY_SETTINGS to eliminate redundancy (DRY principle).
+	 * Converts each camelCase property name to lowercase kebab-case.
+	 */
+	private static readonly OBSERVED_ATTRIBUTES = Ch5LightToggle.PROPERTY_SETTINGS.map(
+		setting => setting.name.replace(/([A-Z])/g, match => match.toLowerCase()).toLowerCase()
+	);
 
 	//#endregion
 
@@ -216,6 +213,25 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			...Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES,
 			...Ch5LightToggle.OBSERVED_ATTRIBUTES
 		];
+	}
+
+	/**
+	 * Registers signal attribute types for this component in the global signal registry.
+	 * Called once at module load. Auto-generates registry entries from PROPERTY_SETTINGS.
+	 */
+	public static registerSignalAttributeTypes(): void {
+		// Start with base class signal attribute entries, then merge ch5-light-toggle's own.
+		// Uses the shared generateRegistryEntriesFromSettings helper to eliminate code duplication.
+		const registryEntries = Ch5LightBaseClass.getBaseSignalAttributeEntries();
+		(Ch5LightBaseClass as any).generateRegistryEntriesFromSettings(
+			Ch5LightToggle.PROPERTY_SETTINGS,
+			registryEntries
+		);
+
+		Ch5SignalAttributeRegistry.instance.addElementAttributeEntries(
+			Ch5LightToggle.ELEMENT_NAME,
+			registryEntries
+		);
 	}
 
 	//#endregion
@@ -815,5 +831,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	//#endregion
 }
 
-// Module side-effect: register the custom element on script load (idempotent guard inside).
+// Module side-effects: register the custom element and signal attribute types on script load.
 Ch5LightToggle.registerCustomElement();
+Ch5LightToggle.registerSignalAttributeTypes();

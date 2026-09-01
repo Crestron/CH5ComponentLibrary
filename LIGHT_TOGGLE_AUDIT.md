@@ -108,9 +108,117 @@ handleLabelOff() {
 
 ---
 
+## **DRY Principle - Single Source of Truth:**
+
+### **4. PROPERTY_SETTINGS Is the Master Definition**
+
+**CRITICAL:** Define each attribute **once** in `PROPERTY_SETTINGS`. Everything else auto-generates from it.
+
+✅ **Auto-generate OBSERVED_ATTRIBUTES:**
+```typescript
+// ❌ OLD Pattern - Manual redundancy (error-prone)
+private static readonly OBSERVED_ATTRIBUTES = [
+  'label',
+  'labelon',
+  'labeloff',
+  'value',
+  'receivestatevalue'
+];
+
+// ✅ NEW Pattern - Auto-generated from PROPERTY_SETTINGS
+private static readonly OBSERVED_ATTRIBUTES = Ch5LightToggle.PROPERTY_SETTINGS.map(
+  setting => setting.name.replace(/([A-Z])/g, match => match.toLowerCase()).toLowerCase()
+);
+```
+
+**Why:** Eliminates manual sync errors. Add a property in `PROPERTY_SETTINGS`, get observed attribute automatically.
+
+✅ **Auto-generate Signal Registry Entries:**
+```typescript
+public static registerSignalAttributeTypes(): void {
+  const registryEntries = Ch5LightBaseClass.getBaseSignalAttributeEntries();
+  (Ch5LightBaseClass as any).generateRegistryEntriesFromSettings(
+    Ch5LightToggle.PROPERTY_SETTINGS,
+    registryEntries
+  );
+  
+  Ch5SignalAttributeRegistry.instance.addElementAttributeEntries(
+    Ch5LightToggle.ELEMENT_NAME,
+    registryEntries
+  );
+}
+```
+
+**Why:** No separate `SIGNAL_ATTRIBUTE_TYPES` constant needed. Signal metadata (`contractName: true`, join types) lives in `PROPERTY_SETTINGS`.
+
+✅ **Module-level Calls:**
+```typescript
+// At end of file (module side-effects)
+Ch5LightToggle.registerCustomElement();
+Ch5LightToggle.registerSignalAttributeTypes();  // ← Must call this!
+```
+
+✅ **Required Import:**
+```typescript
+import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-registry";
+```
+
+**Benefits:**
+- ✅ One source of truth: `PROPERTY_SETTINGS`
+- ✅ Zero redundancy (DRY principle)
+- ✅ Impossible to forget signal registry registration
+- ✅ Automatic kebab-case conversion
+- ✅ Less code, fewer bugs
+
+### **4.1. SCSS Mixins Pattern (Theme Files)**
+
+**CRITICAL:** Mixins should APPLY styles by READING variables, NOT set variable values.
+
+❌ **WRONG Pattern - Setting variables (redundant):**
+```scss
+// Don't do this - variables already set in _variables.scss and _size.scss
+@mixin ch5-light-toggle-size($width, $height) {
+  --ch5-light-toggle--handle-width: #{$width}px;  // ❌ Sets the variable
+  --ch5-light-toggle--handle-height: #{$height}px;
+}
+```
+
+✅ **CORRECT Pattern - Reading variables (ch5-button style):**
+```scss
+// Apply styles by reading variables that are already set elsewhere
+@mixin ch5-light-toggle-transitions() {
+  transition-duration: var(--ch5-light-toggle--transition-duration);  // ✅ Reads the variable
+  transition-timing-function: var(--ch5-light-toggle--transition-timing-function);
+}
+
+@mixin ch5-light-toggle-content-styles() {
+  .ch5-light-toggle__label {
+    font-size: var(--ch5-light-toggle--label-font-size);  // ✅ Reads variables
+    color: var(--ch5-light-toggle--label-color);
+  }
+  
+  .ch5-light-toggle__on-icon,
+  .ch5-light-toggle__off-icon {
+    font-size: var(--ch5-light-toggle--icon-size);  // ✅ Reads variables
+    font-weight: var(--ch5-light-toggle--icon-font-weight);
+  }
+}
+```
+
+**Why this matters:**
+- ✅ Mixins are for **reusable style blocks**, not variable assignment
+- ✅ Variables set once in `_variables.scss` (defaults) and `_size.scss` (overrides)
+- ✅ Mixins read those variables to apply consistent styling across contexts
+- ✅ Follows ch5-button pattern exactly (see `_button-mixins.scss`)
+- ✅ Reduces code duplication without creating redundancy
+
+**Reference implementation:** [CH5ThemeEditor/src/ch5-light-toggle/scss/_light-toggle-mixins.scss](../../../CH5ThemeEditor/src/ch5-light-toggle/scss/_light-toggle-mixins.scss)
+
+---
+
 ## **Specific Technical Learnings:**
 
-### **4. Shape-Dependent CSS Behavior**
+### **5. Shape-Dependent CSS Behavior**
 Some properties change based on shape attribute - this is **pure-CSS logic**:
 
 **Old ch5-toggle knob sizing:**
@@ -131,7 +239,7 @@ Some properties change based on shape attribute - this is **pure-CSS logic**:
 
 **Lesson:** Read the SCSS carefully to understand shape-specific overrides. Don't hardcode a single knob size.
 
-### **5. Exact Color Values Matter**
+### **6. Exact Color Values Matter**
 Small differences are intentional:
 ```scss
 ❌ #ccc          ✅ #d8d9db  (circle OFF)
@@ -141,7 +249,7 @@ Small differences are intentional:
 
 **Lesson:** Copy exact hex values from old theme files. Don't use "close enough" colors.
 
-### **6. Border-Radius Has Specific Values**
+### **7. Border-Radius Has Specific Values**
 ```scss
 ❌ 10px, 12px, 50%     ✅ 9999px for circle (creates perfect circle)
 ❌ 4px, 5px            ✅ 1px for rectangle
@@ -149,16 +257,22 @@ Small differences are intentional:
 
 **Lesson:** `border-radius: 9999px` is intentional (creates perfect circle regardless of size).
 
-### **7. Font Sizes & Weights Are Precise**
+### **8. Font Sizes & Weights Are Precise**
 ```scss
-// Regular size (verified from theme files)
-❌ Label: 14px, Icon: 12px    ✅ Both: 16px
-❌ Weight: 600                ✅ Labels: 900, Icons: 600
+// Regular size (verified from OLD theme files)
+❌ Label: 14px or 16px      ✅ Label: 10px (for on/off labels INSIDE toggle)
+❌ Icon: 12px or 16px       ✅ Icon: 12px (for icons INSIDE toggle)
+❌ Weight: 900 or 600       ✅ Weight: 400 (normal) for both labels and icons
 ```
 
-**Lesson:** Every size has specific font values in theme files (x-small: 10px, small: 12px, regular: 16px, large: 18px, x-large: 20px).
+**CRITICAL:** The old ch5-toggle uses:
+- **10px** for on/off labels inside the toggle handle (regular size)
+- **12px** for icons inside the toggle handle (regular size)
+- **normal (400)** font weight for both (NOT bold)
 
-### **8. Margins Are Specific, Not Generic**
+**Lesson:** Every size has specific font values in theme files - check `--ch5-toggle--on-label-regular-font-size: 10px` and `--ch5-toggle--on-regular-icon-size: 12px`. Do NOT use 16px!
+
+### **9. Margins Are Specific, Not Generic**
 ```scss
 ❌ --label-margin: 8px     ✅ 5px (from old toggle)
 ❌ --icon-margin: 4px      ✅ 2px left/right, 0px top/bottom
@@ -167,7 +281,7 @@ Small differences are intentional:
 
 **Lesson:** Check **every margin** property in old theme files individually.
 
-### **9. Knob Offset / Gap**
+### **10. Knob Offset / Gap**
 ```scss
 ❌ 2px offset (assumed for visual gap)
 ✅ 0px (knob flush to edges in old toggle)
@@ -175,7 +289,7 @@ Small differences are intentional:
 
 **Lesson:** If you think something should have a gap/padding, **verify** it in the old component. Don't add "improvements."
 
-### **10. Box Shadows & Effects**
+### **11. Box Shadows & Effects**
 ```scss
 ❌ box-shadow: 0 2px 4px rgba(0,0,0,0.2)
 ✅ box-shadow: none  (old toggle has no shadow)
@@ -183,7 +297,7 @@ Small differences are intentional:
 
 **Lesson:** Don't add visual effects that didn't exist in the old component.
 
-### **11. Rectangle vs Circle Have Different Colors**
+### **12. Rectangle vs Circle Have Different Colors**
 ```scss
 // Circle
 --circle-background-color: #d8d9db
@@ -196,7 +310,7 @@ Small differences are intentional:
 
 **Lesson:** Search for shape-specific color variables, not just generic ones.
 
-### **12. Border Properties**
+### **13. Border Properties**
 ```scss
 ❌ Missing                        ✅ Circle has borders:
                                      width: 0.25em
@@ -207,7 +321,7 @@ Small differences are intentional:
 
 **Lesson:** Check for border-width, border-style, border-color as separate variables.
 
-### **13. Container Padding**
+### **14. Container Padding**
 ```scss
 ❌ 4px (seemed reasonable)
 ✅ 0px (old toggle has no padding)
@@ -219,7 +333,7 @@ Small differences are intentional:
 
 ## **Process Learnings:**
 
-### **14. Verification Workflow**
+### **15. Verification Workflow**
 **MANDATORY STEPS before writing any code:**
 
 1. **Read theme files FIRST:**
@@ -255,7 +369,7 @@ Small differences are intentional:
    - New component: Y elements created lazily
    - Savings: Z nodes per instance × 1000 instances = Z,000 fewer nodes
 
-### **15. When in Doubt, ASK QUESTIONS**
+### **16. When in Doubt, ASK QUESTIONS**
 
 ❌ **Don't assume and implement**
 ❌ **Don't guess what the user wants**
@@ -269,7 +383,7 @@ Small differences are intentional:
 
 **If uncertain about ANY feature, ASK before coding.**
 
-### **16. Don't Optimize Without Permission (Visual Properties)**
+### **17. Don't Optimize Without Permission (Visual Properties)**
 ❌ "I'll add a gap so the knob doesn't stick to edges"  
 ❌ "I'll round this to a nicer number"  
 ❌ "I'll use a modern box-shadow"
@@ -278,7 +392,7 @@ Small differences are intentional:
 
 ✅ **DO optimize performance** (DOM structure, lazy creation, memory usage)
 
-### **17. When User Questions, Re-verify**
+### **18. When User Questions, Re-verify**
 If the user asks "did you compare with the old component?", it means:
 - **You probably didn't verify thoroughly enough**
 - **Stop and actually read the source files**
@@ -288,7 +402,7 @@ If the user asks "did you compare with the old component?", it means:
 
 ## **Documentation Learnings:**
 
-### **18. Variables Need Complete Documentation**
+### **19. Variables Need Complete Documentation**
 Every theme variable MUST have:
 ```scss
 /// description: Clear description
@@ -301,7 +415,7 @@ Every theme variable MUST have:
 
 Missing doc blocks = broken theme editor tooling.
 
-### **19. Size Variants Need Individual Values**
+### **20. Size Variants Need Individual Values**
 Don't assume linear scaling. Check theme files for each size:
 ```scss
 // ❌ Assumed
@@ -311,7 +425,7 @@ x-small: 60×16  (guessed at 75% of regular)
 x-small: 80×27  (specific values)
 ```
 
-### **20. Document Performance Improvements**
+### **21. Document Performance Improvements**
 In the component's `.md` file, include:
 ```markdown
 ## Performance Optimization
@@ -361,6 +475,27 @@ Before implementing any light component, complete this checklist:
 - [ ] Calculate and document node savings
 - [ ] Ensure visual appearance still matches exactly
 
+### **DRY Principle & Code Patterns:**
+
+**TypeScript (CH5ComponentLibrary):**
+- [ ] Import `Ch5SignalAttributeRegistry` from `ch5-common`
+- [ ] Define attributes ONCE in `PROPERTY_SETTINGS` array
+- [ ] Auto-generate `OBSERVED_ATTRIBUTES` from `PROPERTY_SETTINGS` using `.map()`
+- [ ] Implement `registerSignalAttributeTypes()` method
+- [ ] Call `registerSignalAttributeTypes()` at module level (after `registerCustomElement()`)
+- [ ] Mark signal attributes with `contractName: true` in `PROPERTY_SETTINGS`
+- [ ] Verify no manual `SIGNAL_ATTRIBUTE_TYPES` constant exists (redundant)
+- [ ] Ensure no duplicate attribute definitions across files
+
+**SCSS Mixins (CH5ThemeEditor):**
+- [ ] Create `_<component>-mixins.scss` file following ch5-button pattern
+- [ ] Mixins should APPLY styles by READING variables (not setting them)
+- [ ] Define reusable style blocks (transitions, content styles, etc.)
+- [ ] Import mixins in main component SCSS file
+- [ ] Variables set once in `_variables.scss` (defaults) and `_<feature>.scss` (overrides)
+- [ ] Mixins read those variables for consistent styling across contexts
+- [ ] NO variable assignment inside mixins (that's redundant)
+
 ### **Process:**
 - [ ] **ASK QUESTIONS** when uncertain about any feature
 - [ ] When in doubt, verify against source code (don't guess)
@@ -370,15 +505,16 @@ Before implementing any light component, complete this checklist:
 
 ## **Key Takeaways:**
 
-> **"Match visual appearance exactly. Optimize internal structure aggressively."**
+> **"Match visual appearance exactly. Optimize internal structure aggressively. Define attributes once."**
 
 1. **Visual properties** (colors, dimensions, fonts, margins) = **MUST MATCH EXACTLY** from theme files
 2. **DOM structure** = **OPTIMIZE FOR PERFORMANCE** (fewer nodes, lazy creation)
-3. **When uncertain** = **ASK QUESTIONS** before implementing
+3. **Code patterns** = **FOLLOW DRY PRINCIPLE** (auto-generate from PROPERTY_SETTINGS)
+4. **When uncertain** = **ASK QUESTIONS** before implementing
 
 **This applies to EVERY property: dimensions, colors, fonts, margins, borders, shadows, transitions, and behavior.**
 
-**The goal:** A component that LOOKS identical but PERFORMS better through smart DOM optimization.
+**The goal:** A component that LOOKS identical but PERFORMS better through smart DOM optimization and follows modern DRY patterns.
 
 
 1. **Dimensions** ✅ FIXED in light-mixin
@@ -393,11 +529,13 @@ Before implementing any light component, complete this checklist:
    - Added: Circle border properties (0.25em, solid, colors)
 
 3. **Font Sizes** ✅ FIXED in light-mixin
-   - On/off labels: Was 10px → **Now 16px** (regular size from old toggle)
-   - Icons: Was 12px → **Now 16px** (regular size from old toggle)
-   - Main label: Was 14px → **Now 16px** (from old toggle)
+   - On/off labels (inside toggle): Was 16px → **Now 10px** (regular size from old toggle)
+   - Icons (inside toggle): Was 16px → **Now 12px** (regular size from old toggle)
+   - Main label (outside toggle): Kept at 16px (correct value)
 
-4. **Font Weights** ✅ ADDED in light-mixin
+4. **Font Weights** ✅ FIXED in light-mixin
+   - On/off labels: Was 900 (extra bold) → **Now 400 (normal)** (from old toggle)
+   - Icons: Was 600 (semi-bold) → **Now 400 (normal)** (from old toggle)
    - On/off labels: **900** (bold, from old toggle)
    - Icons: **600** (semi-bold, from old toggle)
 
