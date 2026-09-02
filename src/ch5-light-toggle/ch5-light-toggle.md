@@ -32,7 +32,6 @@ management:
 |---|---|---|
 | `value` (on/off state) | ✅ | Boolean attribute + aria-checked |
 | `handleshape` (circle/rectangle) | ✅ | Pure-CSS (styled via `[handleshape]` selector, no JS) |
-| `orientation` (horizontal/vertical) | ✅ | Pure-CSS (styled via `[orientation]` selector, no JS) |
 | `size` (x-small → x-large) | ✅ | Pure-CSS (styled via `[size]` selector, no JS) |
 | `label` | ✅ | **Lazy DOM**: element created only when content is set |
 | `labelOn` / `labelOff` | ✅ | **Lazy DOM**: element created only when content is set |
@@ -122,7 +121,6 @@ components.
 | `iconon` | `iconOn` | `string` (classes) | `''` | Icon class(es) inside toggle when ON (e.g., "fas fa-check"). **LAZY**: element created only when set. |
 | `iconoff` | `iconOff` | `string` (classes) | `''` | Icon class(es) inside toggle when OFF (e.g., "fas fa-times"). **LAZY**: element created only when set. |
 | `handleshape` | *(none — static attribute, CSS-only)* | enum | `circle` | One of `'circle'`, `'rectangle'`. Any unrecognized value falls back to `circle`. **Pure-CSS**: styled via `[handleshape]` selector, no JS. |
-| `orientation` | *(none — static attribute, CSS-only)* | enum | `horizontal` | One of `'horizontal'`, `'vertical'`. **Pure-CSS**: styled via `[orientation]` selector, no JS. |
 | `size` | *(none — static attribute, CSS-only)* | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. **Pure-CSS**: styled via `[size]` selector, no JS. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value` property. |
 | `receivestatelabel` | `receiveStateLabel` | `string` (signal name) | `''` | String signal driving main label. Write-through to `label` property. |
@@ -141,7 +139,6 @@ components.
 - `ELEMENT_NAME = 'ch5-light-toggle'`
 - `PRIMARY_CSS_CLASS = 'ch5-light-toggle'`
 - `HANDLE_SHAPES = ['circle', 'rectangle']`
-- `ORIENTATIONS = ['horizontal', 'vertical']`
 - `SIZES = ['x-small', 'small', 'regular', 'large', 'x-large']`
 
 ### Static methods
@@ -196,9 +193,9 @@ private handleLabel() {
 }
 ```
 
-The same pattern applies to `iconOn`, `iconOff`, `labelOn`, `labelOff`, and their
-containers (`_elOnContainer`, `_elOffContainer`). **All are created lazily and
-destroyed when empty.**
+The same pattern applies to `iconOn`, `iconOff`, `labelOn` and `labelOff`. **All
+are created lazily and destroyed when empty**, and all four are direct children
+of the handle — there is no per-state wrapper element.
 
 ### DOM structure comparison
 
@@ -227,52 +224,47 @@ destroyed when empty.**
 **New ch5-light-toggle (minimal DOM when no content):**
 ```html
 <ch5-light-toggle>
-  <div class="ch5-light-toggle__body">
-    <!-- NO label element if label="" -->
-    <span class="ch5-light-toggle__handle">
-      <!-- NO off-container if iconoff="" and labeloff="" -->
-      <!-- NO on-container if iconon="" and labelon="" -->
-      <a class="ch5-light-toggle__knob"></a>  <!-- only the knob, always present -->
-    </span>
-  </div>
+  <!-- NO label element if label="" -->
+  <span class="ch5-light-toggle__handle">
+    <a class="ch5-light-toggle__knob"></a>  <!-- only the knob, always present -->
+  </span>
 </ch5-light-toggle>
 ```
 
 **New ch5-light-toggle (full content, all elements present):**
 ```html
 <ch5-light-toggle>
-  <div class="ch5-light-toggle__body">
-    <span class="ch5-light-toggle__label">Main Label</span>
-    <span class="ch5-light-toggle__handle">
-      <div class="ch5-light-toggle__off-container">
-        <i class="ch5-light-toggle__off-icon fas fa-times"></i>
-        <span class="ch5-light-toggle__off-label">OFF</span>
-      </div>
-      <div class="ch5-light-toggle__on-container">
-        <i class="ch5-light-toggle__on-icon fas fa-check"></i>
-        <span class="ch5-light-toggle__on-label">ON</span>
-      </div>
-      <a class="ch5-light-toggle__knob"></a>
-    </span>
-  </div>
+  <span class="ch5-light-toggle__label">Main Label</span>
+  <span class="ch5-light-toggle__handle">
+    <i class="ch5-light-toggle__off-icon fas fa-times"></i>
+    <span class="ch5-light-toggle__off-label">OFF</span>
+    <i class="ch5-light-toggle__on-icon fas fa-check"></i>
+    <span class="ch5-light-toggle__on-label">ON</span>
+    <a class="ch5-light-toggle__knob"></a>
+  </span>
 </ch5-light-toggle>
 ```
 
-### Container cleanup
+### Handle child ordering
 
-When both `iconOn` and `labelOn` are empty, the entire `_elOnContainer` is removed:
+The handle's children keep a fixed order — icon-off, label-off, icon-on,
+label-on, knob — even though any of the first four may be absent. Because a
+handler cannot know which siblings exist, each insertion resolves its reference
+node through `nextHandleSibling(slot)`, which returns the first present element
+after `slot` and falls back to the always-present knob:
 
 ```ts
-private cleanupOnContainer() {
-    if (this._elOnContainer && !this._elIconOn && !this._elLabelOn) {
-        this._elOnContainer.remove();
-        this._elOnContainer = null;
-    }
+private nextHandleSibling(slot: number): HTMLElement {
+    if (slot < Ch5LightToggle.SLOT_LABEL_OFF && this._elLabelOff) { return this._elLabelOff; }
+    if (slot < Ch5LightToggle.SLOT_ICON_ON && this._elIconOn) { return this._elIconOn; }
+    if (slot < Ch5LightToggle.SLOT_LABEL_ON && this._elLabelOn) { return this._elLabelOn; }
+    return this._elKnob as HTMLElement;
 }
 ```
 
-Same for `_elOffContainer`. This ensures we **never have empty container divs**
-in the DOM.
+The checks are inlined rather than driven by an array so the helper allocates
+nothing. Which pair is visible is decided purely in CSS from the `value` state,
+so removing an element never needs a wrapper cleanup pass.
 
 ### Performance impact
 

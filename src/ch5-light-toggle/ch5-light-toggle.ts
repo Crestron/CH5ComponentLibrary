@@ -15,8 +15,13 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static readonly ELEMENT_NAME = 'ch5-light-toggle';
 	public static readonly PRIMARY_CSS_CLASS = 'ch5-light-toggle';
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
-	public static readonly ORIENTATIONS: readonly string[] = ['horizontal', 'vertical'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
+
+	// Fixed child order inside the handle; the knob is always last and always present.
+	private static readonly SLOT_ICON_OFF = 0;
+	private static readonly SLOT_LABEL_OFF = 1;
+	private static readonly SLOT_ICON_ON = 2;
+	private static readonly SLOT_LABEL_ON = 3;
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -51,13 +56,10 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 
 	// Core DOM structure (always created)
 	private _elContainer: HTMLElement = this;
-	private _elBody: HTMLDivElement | null = null;
 	private _elHandle: HTMLSpanElement | null = null;
 
 	// Optional DOM elements (created lazily when content is set)
 	private _elLabel: HTMLSpanElement | null = null;
-	private _elOffContainer: HTMLDivElement | null = null;
-	private _elOnContainer: HTMLDivElement | null = null;
 	private _elIconOff: HTMLElement | null = null;
 	private _elLabelOff: HTMLSpanElement | null = null;
 	private _elIconOn: HTMLElement | null = null;
@@ -94,7 +96,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	//#region Getters and Setters
 
 	/**
-	 * Main label text displayed above/beside the toggle (depends on orientation).
+	 * Main label text displayed beside the toggle.
 	 * Write-through target for `receivestatelabel` signal.
 	 */
 	public set label(val: string) {
@@ -324,8 +326,8 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		}
 
 		// Reattach the kept subtree only if it detached (survives reconnect cycles).
-		if (this._elBody && this._elBody.parentNode !== this) {
-			this._elContainer.appendChild(this._elBody);
+		if (this._elHandle && this._elHandle.parentNode !== this) {
+			this._elContainer.appendChild(this._elHandle);
 		}
 
 		// Initialize the pressable (handles press/release behavior).
@@ -381,10 +383,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		// clearComponentContent() detached the old children, so null the cached refs
 		// to force the handlers to recreate them.
 		this._elLabel = null;
-		this._elBody = null;
 		this._elHandle = null;
-		this._elOffContainer = null;
-		this._elOnContainer = null;
 		this._elIconOff = null;
 		this._elLabelOff = null;
 		this._elIconOn = null;
@@ -393,13 +392,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 
 		this._elContainer = this;
 		this._elContainer.classList.add(Ch5LightToggle.PRIMARY_CSS_CLASS);
-
-		// Create the main container and body off-DOM
-		const containerDiv = document.createElement('div');
-		containerDiv.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}`;
-
-		this._elBody = document.createElement('div');
-		this._elBody.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__body`;
 
 		// Create the handle (always present - contains the sliding knob and on/off content)
 		this._elHandle = document.createElement('span');
@@ -412,11 +404,8 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		// Append knob to handle (always)
 		this._elHandle.appendChild(this._elKnob);
 
-		// Append handle to body
-		this._elBody.appendChild(this._elHandle);
-
-		// Append body to container
-		containerDiv.appendChild(this._elBody);
+		// Attach now so the lazy handlers below can position siblings against it.
+		this._elContainer.appendChild(this._elHandle);
 
 		// Set tabindex for keyboard accessibility
 		this.setAttribute('tabindex', '0');
@@ -436,7 +425,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	 */
 	private handleLabel() {
 		this.log('handleLabel(', this.label, ')');
-		if (!this._elBody) {
+		if (!this._elHandle) {
 			return;
 		}
 
@@ -448,7 +437,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elLabel = document.createElement('span');
 				this._elLabel.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__label`);
 				// Insert before the handle
-				this._elBody.insertBefore(this._elLabel, this._elHandle);
+				this.insertBefore(this._elLabel, this._elHandle);
 			}
 			this._elLabel.innerText = this.label;
 			this._elLabel.hidden = false;
@@ -463,7 +452,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 
 	/**
 	 * Handles the "on" label inside the toggle: creates when content is set, destroys when empty.
-	 * LAZY OPTIMIZATION: Only creates the DOM node and its container when there's content.
+	 * LAZY OPTIMIZATION: Only creates the DOM node when there's content.
 	 */
 	private handleLabelOn() {
 		this.log('handleLabelOn(', this.labelOn, ')');
@@ -474,24 +463,11 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		const hasContent = this.labelOn && this.labelOn.trim().length > 0;
 
 		if (hasContent) {
-			// Create the on-container if it doesn't exist
-			if (!this._elOnContainer) {
-				this._elOnContainer = document.createElement('div');
-				this._elOnContainer.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-container`;
-				// Insert before the knob
-				this._elHandle.insertBefore(this._elOnContainer, this._elKnob);
-			}
-
 			// Create the label element if it doesn't exist
 			if (!this._elLabelOn) {
 				this._elLabelOn = document.createElement('span');
 				this._elLabelOn.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-label`);
-				// Insert after icon (if exists) or at start
-				if (this._elIconOn) {
-					this._elOnContainer.appendChild(this._elLabelOn);
-				} else {
-					this._elOnContainer.insertBefore(this._elLabelOn, this._elOnContainer.firstChild);
-				}
+				this._elHandle.insertBefore(this._elLabelOn, this.nextHandleSibling(Ch5LightToggle.SLOT_LABEL_ON));
 			}
 			this._elLabelOn.innerText = this.labelOn;
 		} else {
@@ -500,14 +476,12 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elLabelOn.remove();
 				this._elLabelOn = null;
 			}
-			// Remove the container if it's now empty
-			this.cleanupOnContainer();
 		}
 	}
 
 	/**
 	 * Handles the "off" label inside the toggle: creates when content is set, destroys when empty.
-	 * LAZY OPTIMIZATION: Only creates the DOM node and its container when there's content.
+	 * LAZY OPTIMIZATION: Only creates the DOM node when there's content.
 	 */
 	private handleLabelOff() {
 		this.log('handleLabelOff(', this.labelOff, ')');
@@ -518,25 +492,11 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		const hasContent = this.labelOff && this.labelOff.trim().length > 0;
 
 		if (hasContent) {
-			// Create the off-container if it doesn't exist
-			if (!this._elOffContainer) {
-				this._elOffContainer = document.createElement('div');
-				this._elOffContainer.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-container`;
-				// Insert before on-container or knob
-				const insertBefore = this._elOnContainer || this._elKnob;
-				this._elHandle.insertBefore(this._elOffContainer, insertBefore);
-			}
-
 			// Create the label element if it doesn't exist
 			if (!this._elLabelOff) {
 				this._elLabelOff = document.createElement('span');
 				this._elLabelOff.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-label`);
-				// Insert after icon (if exists) or at start
-				if (this._elIconOff) {
-					this._elOffContainer.appendChild(this._elLabelOff);
-				} else {
-					this._elOffContainer.insertBefore(this._elLabelOff, this._elOffContainer.firstChild);
-				}
+				this._elHandle.insertBefore(this._elLabelOff, this.nextHandleSibling(Ch5LightToggle.SLOT_LABEL_OFF));
 			}
 			this._elLabelOff.innerText = this.labelOff;
 		} else {
@@ -545,14 +505,12 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elLabelOff.remove();
 				this._elLabelOff = null;
 			}
-			// Remove the container if it's now empty
-			this.cleanupOffContainer();
 		}
 	}
 
 	/**
 	 * Handles the "on" icon inside the toggle: creates when classes are set, destroys when empty.
-	 * LAZY OPTIMIZATION: Only creates the DOM node and its container when there are classes.
+	 * LAZY OPTIMIZATION: Only creates the DOM node when there are classes.
 	 */
 	private handleIconOn() {
 		this.log('handleIconOn(', this.iconOn, ')');
@@ -563,24 +521,11 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		const hasContent = this.iconOn && this.iconOn.trim().length > 0;
 
 		if (hasContent) {
-			// Create the on-container if it doesn't exist
-			if (!this._elOnContainer) {
-				this._elOnContainer = document.createElement('div');
-				this._elOnContainer.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-container`;
-				// Insert before the knob
-				this._elHandle.insertBefore(this._elOnContainer, this._elKnob);
-			}
-
 			// Create the icon element if it doesn't exist
 			if (!this._elIconOn) {
 				this._elIconOn = document.createElement('i');
 				this._elIconOn.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-icon`);
-				// Insert before label (if exists) or at start
-				if (this._elLabelOn) {
-					this._elOnContainer.insertBefore(this._elIconOn, this._elLabelOn);
-				} else {
-					this._elOnContainer.insertBefore(this._elIconOn, this._elOnContainer.firstChild);
-				}
+				this._elHandle.insertBefore(this._elIconOn, this.nextHandleSibling(Ch5LightToggle.SLOT_ICON_ON));
 			}
 
 			// Clear old classes and apply new ones
@@ -596,14 +541,12 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elIconOn.remove();
 				this._elIconOn = null;
 			}
-			// Remove the container if it's now empty
-			this.cleanupOnContainer();
 		}
 	}
 
 	/**
 	 * Handles the "off" icon inside the toggle: creates when classes are set, destroys when empty.
-	 * LAZY OPTIMIZATION: Only creates the DOM node and its container when there are classes.
+	 * LAZY OPTIMIZATION: Only creates the DOM node when there are classes.
 	 */
 	private handleIconOff() {
 		this.log('handleIconOff(', this.iconOff, ')');
@@ -614,25 +557,11 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		const hasContent = this.iconOff && this.iconOff.trim().length > 0;
 
 		if (hasContent) {
-			// Create the off-container if it doesn't exist
-			if (!this._elOffContainer) {
-				this._elOffContainer = document.createElement('div');
-				this._elOffContainer.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-container`;
-				// Insert before on-container or knob
-				const insertBefore = this._elOnContainer || this._elKnob;
-				this._elHandle.insertBefore(this._elOffContainer, insertBefore);
-			}
-
 			// Create the icon element if it doesn't exist
 			if (!this._elIconOff) {
 				this._elIconOff = document.createElement('i');
 				this._elIconOff.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-icon`);
-				// Insert before label (if exists) or at start
-				if (this._elLabelOff) {
-					this._elOffContainer.insertBefore(this._elIconOff, this._elLabelOff);
-				} else {
-					this._elOffContainer.insertBefore(this._elIconOff, this._elOffContainer.firstChild);
-				}
+				this._elHandle.insertBefore(this._elIconOff, this.nextHandleSibling(Ch5LightToggle.SLOT_ICON_OFF));
 			}
 
 			// Clear old classes and apply new ones
@@ -648,29 +577,24 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elIconOff.remove();
 				this._elIconOff = null;
 			}
-			// Remove the container if it's now empty
-			this.cleanupOffContainer();
 		}
 	}
 
 	/**
-	 * Removes the on-container if it has no children (both icon and label are gone).
+	 * Reference node for inserting a handle child at `slot`, preserving the fixed
+	 * order icon-off, label-off, icon-on, label-on, knob. Allocation-free.
 	 */
-	private cleanupOnContainer() {
-		if (this._elOnContainer && !this._elIconOn && !this._elLabelOn) {
-			this._elOnContainer.remove();
-			this._elOnContainer = null;
+	private nextHandleSibling(slot: number): HTMLElement {
+		if (slot < Ch5LightToggle.SLOT_LABEL_OFF && this._elLabelOff) {
+			return this._elLabelOff;
 		}
-	}
-
-	/**
-	 * Removes the off-container if it has no children (both icon and label are gone).
-	 */
-	private cleanupOffContainer() {
-		if (this._elOffContainer && !this._elIconOff && !this._elLabelOff) {
-			this._elOffContainer.remove();
-			this._elOffContainer = null;
+		if (slot < Ch5LightToggle.SLOT_ICON_ON && this._elIconOn) {
+			return this._elIconOn;
 		}
+		if (slot < Ch5LightToggle.SLOT_LABEL_ON && this._elLabelOn) {
+			return this._elLabelOn;
+		}
+		return this._elKnob as HTMLElement;
 	}
 
 	/**
