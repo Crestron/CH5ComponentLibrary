@@ -247,24 +247,23 @@ of the handle — there is no per-state wrapper element.
 
 ### Handle child ordering
 
-The handle's children keep a fixed order — icon-off, label-off, icon-on,
-label-on, knob — even though any of the first four may be absent. Because a
-handler cannot know which siblings exist, each insertion resolves its reference
-node through `nextHandleSibling(slot)`, which returns the first present element
-after `slot` and falls back to the always-present knob:
+Each handle child is created lazily and independently, so the DOM order depends
+on which attributes happen to be set first. The visual order — icon-off,
+label-off, icon-on, label-on — is therefore fixed in CSS with the `order`
+property on the `inline-flex` handle, not in JS:
 
-```ts
-private nextHandleSibling(slot: number): HTMLElement {
-    if (slot < Ch5LightToggle.SLOT_LABEL_OFF && this._elLabelOff) { return this._elLabelOff; }
-    if (slot < Ch5LightToggle.SLOT_ICON_ON && this._elIconOn) { return this._elIconOn; }
-    if (slot < Ch5LightToggle.SLOT_LABEL_ON && this._elLabelOn) { return this._elLabelOn; }
-    return this._elKnob as HTMLElement;
-}
+```scss
+.ch5-light-toggle__off-icon  { order: 0; }
+.ch5-light-toggle__off-label { order: 1; }
+.ch5-light-toggle__on-icon   { order: 2; }
+.ch5-light-toggle__on-label  { order: 3; }
 ```
 
-The checks are inlined rather than driven by an array so the helper allocates
-nothing. Which pair is visible is decided purely in CSS from the `value` state,
-so removing an element never needs a wrapper cleanup pass.
+This mirrors `ch5-button`, which places its icon relative to its label the same
+way (`_button-icon-position.scss`), leaving the TS side to plain `appendChild`.
+The knob is `position: absolute`, so it is out of flow and its DOM position is
+irrelevant. Which pair is visible is decided purely in CSS from the `value`
+state, so removing an element never needs a wrapper cleanup pass.
 
 ### Performance impact
 

@@ -17,12 +17,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
 
-	// Fixed child order inside the handle; the knob is always last and always present.
-	private static readonly SLOT_ICON_OFF = 0;
-	private static readonly SLOT_LABEL_OFF = 1;
-	private static readonly SLOT_ICON_ON = 2;
-	private static readonly SLOT_LABEL_ON = 3;
-
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
 	 * is built once per class, not per instance (avoids N allocations at scale).
@@ -64,7 +58,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	private _elLabelOff: HTMLSpanElement | null = null;
 	private _elIconOn: HTMLElement | null = null;
 	private _elLabelOn: HTMLSpanElement | null = null;
-	private _elKnob: HTMLAnchorElement | null = null;
 
 	// Cached onChange callbacks, allocated ONCE per instance. Do NOT inline these
 	// as `() => this.handleX()` at the `set()` call sites: an inline arrow would
@@ -335,7 +328,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			this._pressable = new Ch5LightPressable(
 				this,
 				this._elHandle,
-				{},
+				undefined,
 				this._onPressedChange
 			);
 			this._pressable.init();
@@ -388,7 +381,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		this._elLabelOff = null;
 		this._elIconOn = null;
 		this._elLabelOn = null;
-		this._elKnob = null;
 
 		this._elContainer = this;
 		this._elContainer.classList.add(Ch5LightToggle.PRIMARY_CSS_CLASS);
@@ -397,14 +389,11 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		this._elHandle = document.createElement('span');
 		this._elHandle.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__handle`);
 
-		// Create the knob (the sliding part - always present)
-		this._elKnob = document.createElement('a');
-		this._elKnob.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__knob`;
+		// The knob is absolutely positioned, so it needs no cached reference after creation.
+		const elKnob = document.createElement('a');
+		elKnob.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__knob`;
+		this._elHandle.appendChild(elKnob);
 
-		// Append knob to handle (always)
-		this._elHandle.appendChild(this._elKnob);
-
-		// Attach now so the lazy handlers below can position siblings against it.
 		this._elContainer.appendChild(this._elHandle);
 
 		// Set tabindex for keyboard accessibility
@@ -467,7 +456,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			if (!this._elLabelOn) {
 				this._elLabelOn = document.createElement('span');
 				this._elLabelOn.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-label`);
-				this._elHandle.insertBefore(this._elLabelOn, this.nextHandleSibling(Ch5LightToggle.SLOT_LABEL_ON));
+				this._elHandle.appendChild(this._elLabelOn);
 			}
 			this._elLabelOn.innerText = this.labelOn;
 		} else {
@@ -496,7 +485,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			if (!this._elLabelOff) {
 				this._elLabelOff = document.createElement('span');
 				this._elLabelOff.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-label`);
-				this._elHandle.insertBefore(this._elLabelOff, this.nextHandleSibling(Ch5LightToggle.SLOT_LABEL_OFF));
+				this._elHandle.appendChild(this._elLabelOff);
 			}
 			this._elLabelOff.innerText = this.labelOff;
 		} else {
@@ -525,7 +514,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			if (!this._elIconOn) {
 				this._elIconOn = document.createElement('i');
 				this._elIconOn.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__on-icon`);
-				this._elHandle.insertBefore(this._elIconOn, this.nextHandleSibling(Ch5LightToggle.SLOT_ICON_ON));
+				this._elHandle.appendChild(this._elIconOn);
 			}
 
 			// Clear old classes and apply new ones
@@ -561,7 +550,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			if (!this._elIconOff) {
 				this._elIconOff = document.createElement('i');
 				this._elIconOff.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__off-icon`);
-				this._elHandle.insertBefore(this._elIconOff, this.nextHandleSibling(Ch5LightToggle.SLOT_ICON_OFF));
+				this._elHandle.appendChild(this._elIconOff);
 			}
 
 			// Clear old classes and apply new ones
@@ -578,23 +567,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this._elIconOff = null;
 			}
 		}
-	}
-
-	/**
-	 * Reference node for inserting a handle child at `slot`, preserving the fixed
-	 * order icon-off, label-off, icon-on, label-on, knob. Allocation-free.
-	 */
-	private nextHandleSibling(slot: number): HTMLElement {
-		if (slot < Ch5LightToggle.SLOT_LABEL_OFF && this._elLabelOff) {
-			return this._elLabelOff;
-		}
-		if (slot < Ch5LightToggle.SLOT_ICON_ON && this._elIconOn) {
-			return this._elIconOn;
-		}
-		if (slot < Ch5LightToggle.SLOT_LABEL_ON && this._elLabelOn) {
-			return this._elLabelOn;
-		}
-		return this._elKnob as HTMLElement;
 	}
 
 	/**
