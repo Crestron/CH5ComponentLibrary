@@ -17,21 +17,29 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
 
+	/** Legacy ch5-toggle's `signalvaluesynctimeout` default. */
+	private static readonly DEFAULT_VALUE_SYNC_TIMEOUT = 1500;
+
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
 	 * is built once per class, not per instance (avoids N allocations at scale).
 	 * Safe to share: `add()` only reads each entry, never retains it.
+	 *
+	 * Join type metadata (direction, booleanJoin, etc.) is also defined here for
+	 * auto-generation of Ch5SignalAttributeRegistry entries - single source of truth.
 	 */
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
 		{ name: 'label', default: '', type: 'string' },
+		{ name: 'scriptLabelHtml', default: '', type: 'string' },
 		{ name: 'labelOn', default: '', type: 'string' },
 		{ name: 'labelOff', default: '', type: 'string' },
 		{ name: 'iconOn', default: '', type: 'string' },
 		{ name: 'iconOff', default: '', type: 'string' },
 		{ name: 'value', default: false, type: 'boolean' },
-		{ name: 'receiveStateValue', default: '', type: 'string', contractName: true },
-		{ name: 'receiveStateLabel', default: '', type: 'string', contractName: true },
-		{ name: 'sendEventOnClick', default: '', type: 'string', contractName: true }
+		{ name: 'signalValueSyncTimeout', default: 1500, type: 'number' },
+		{ name: 'receiveStateValue', default: '', type: 'string', contractName: true, direction: 'state', booleanJoin: 1 },
+		{ name: 'receiveStateScriptLabelHtml', default: '', type: 'string', contractName: true, direction: 'state', stringJoin: 1 },
+		{ name: 'sendEventOnClick', default: '', type: 'string', contractName: true, direction: 'event', booleanJoin: 1 }
 	];
 
 	/**
@@ -77,8 +85,17 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	private _signals: Ch5LightSignal | null = null;
 	private readonly _onReceiveStateValueChange = (oldSignalName: string) => this.handleReceiveStateValue(oldSignalName);
 	private readonly _onSignalValueValue = (value: boolean) => this.applySignalValue(value);
-	private readonly _onReceiveStateLabelChange = (oldSignalName: string) => this.handleReceiveStateLabel(oldSignalName);
-	private readonly _onSignalLabelValue = (value: string) => this.applySignalLabel(value);
+	private readonly _onReceiveStateScriptLabelHtmlChange = (oldSignalName: string) => this.handleReceiveStateScriptLabelHtml(oldSignalName);
+	private readonly _onSignalScriptLabelHtmlValue = (value: string) => this.applySignalScriptLabelHtml(value);
+
+	// --- Direct-mode value sync (legacy ch5-toggle parity) -------------------
+	// A press flips the value optimistically; if `receivestatevalue` has not echoed
+	// the change back within `signalValueSyncTimeout` ms, the toggle reverts to the
+	// last signal-confirmed value. Only armed when a receive signal exists, so a
+	// signal-free toggle allocates no timer.
+	private _cleanValue = false;
+	private _valueSyncTimer: number | null = null;
+	private readonly _onValueSyncTimeout = () => this.valueSync();
 
 	// --- Press/release behavior (using shared Ch5LightPressable) -------------
 	private _pressable: Ch5LightPressable | null = null;
@@ -89,17 +106,27 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	//#region Getters and Setters
 
 	/**
-	 * Main label text displayed beside the toggle.
-	 * Write-through target for `receivestatelabel` signal.
+	 * Main label text displayed beside the toggle. Outranked by
+	 * `receivestatescriptlabelhtml` when that signal is set (resolved in
+	 * {@link handleLabel}).
 	 */
 	public set label(val: string) {
-		if (this.receiveStateLabel) {
-			return; // Signal has priority
-		}
 		this._ch5Properties.set<string>('label', val ?? '', this._onLabelChange);
 	}
 	public get label(): string {
 		return this._ch5Properties.get<string>('label');
+	}
+
+	/**
+	 * Runtime slot holding the HTML delivered by the `receivestatescriptlabelhtml`
+	 * signal (rendered by {@link handleLabel} via `innerHTML`). Not an author
+	 * attribute - written only by the signal; shares the `_onLabelChange` callback.
+	 */
+	public set scriptLabelHtml(val: string) {
+		this._ch5Properties.set<string>('scriptLabelHtml', val ?? '', this._onLabelChange);
+	}
+	public get scriptLabelHtml(): string {
+		return this._ch5Properties.get<string>('scriptLabelHtml');
 	}
 
 	/**
@@ -143,13 +170,12 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Toggle state: `true` = on, `false` = off. Drives aria-checked and CSS classes
-	 * for visual state. Write-through target for `receivestatevalue` signal.
+	 * Toggle state: `true` = on, `false` = off. Reflected as the `checked` attribute
+	 * (the theme's ON selector) rather than written back to `value`. Both a press and a
+	 * `receivestatevalue` signal write this slot; the last writer wins, so a press
+	 * updates optimistically and the revert timer or the next signal tick settles it.
 	 */
 	public set value(val: boolean) {
-		if (this.receiveStateValue) {
-			return; // Signal has priority
-		}
 		this._ch5Properties.set<boolean>('value', val, this._onValueChange);
 	}
 	public get value(): boolean {
@@ -157,8 +183,8 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Name of the boolean signal driving the toggle value. When set, the signal
-	 * has priority over the static `value` attribute.
+	 * Name of the boolean signal driving the toggle value. Its value is written into
+	 * the shared `value` slot (see {@link applySignalValue}).
 	 */
 	public set receiveStateValue(val: string) {
 		this._ch5Properties.set<string>('receiveStateValue', val ?? '', this._onReceiveStateValueChange);
@@ -168,14 +194,31 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Name of the string signal driving the main label. When set, the signal
-	 * has priority over the static `label` attribute.
+	 * Name of the string signal driving the main label as HTML. Its value is written
+	 * into the `scriptLabelHtml` slot (see {@link applySignalScriptLabelHtml}) and
+	 * rendered via `innerHTML`, superseding the static text `label`.
 	 */
-	public set receiveStateLabel(val: string) {
-		this._ch5Properties.set<string>('receiveStateLabel', val ?? '', this._onReceiveStateLabelChange);
+	public set receiveStateScriptLabelHtml(val: string) {
+		this._ch5Properties.set<string>('receiveStateScriptLabelHtml', val ?? '', this._onReceiveStateScriptLabelHtmlChange);
 	}
-	public get receiveStateLabel(): string {
-		return this._ch5Properties.get<string>('receiveStateLabel');
+	public get receiveStateScriptLabelHtml(): string {
+		return this._ch5Properties.get<string>('receiveStateScriptLabelHtml');
+	}
+
+	/**
+	 * Milliseconds to wait after a press for `receivestatevalue` to echo the new
+	 * state back before reverting to the last confirmed value. Default 1500, matching
+	 * legacy ch5-toggle. Ignored when no `receivestatevalue` is set.
+	 */
+	public set signalValueSyncTimeout(val: number) {
+		const timeout = Number(val);
+		this._ch5Properties.set<number>(
+			'signalValueSyncTimeout',
+			Number.isFinite(timeout) && timeout >= 0 ? timeout : Ch5LightToggle.DEFAULT_VALUE_SYNC_TIMEOUT
+		);
+	}
+	public get signalValueSyncTimeout(): number {
+		return this._ch5Properties.get<number>('signalValueSyncTimeout');
 	}
 
 	/**
@@ -268,8 +311,13 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			case 'receivestatevalue':
 				this.receiveStateValue = newValue ?? '';
 				break;
-			case 'receivestatelabel':
-				this.receiveStateLabel = newValue ?? '';
+			case 'receivestatescriptlabelhtml':
+				this.receiveStateScriptLabelHtml = newValue ?? '';
+				break;
+			case 'signalvaluesynctimeout':
+				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
+					? Ch5LightToggle.DEFAULT_VALUE_SYNC_TIMEOUT
+					: Number(newValue);
 				break;
 			case 'sendeventonclick':
 				this.sendEventOnClick = newValue ?? '';
@@ -323,16 +371,9 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			this._elContainer.appendChild(this._elHandle);
 		}
 
-		// Initialize the pressable (handles press/release behavior).
-		if (!this._pressable && this._elHandle) {
-			this._pressable = new Ch5LightPressable(
-				this,
-				this._elHandle,
-				undefined,
-				this._onPressedChange
-			);
-			this._pressable.init();
-		}
+		// (Re)wire the pressable for the `pressed` state + bubbling `press`/`release`
+		// events. Always-on; safe on reconnect (disconnect detached its listeners).
+		this.wirePressable();
 
 		// Apply base attributes (show / disabled / receivestateenable / receivestateshow / sendeventonshow)
 		// last, once the toggle exists so the overridden disabled handler can reach it.
@@ -342,23 +383,31 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		// (Re)subscribe to receive signals. No-op when none are set; safe on reconnect
 		// (disconnect tore down the subscription but kept the name).
 		this.subscribeReceiveStateValue();
-		this.subscribeReceiveStateLabel();
+		this.subscribeReceiveStateScriptLabelHtml();
+
+		// Baseline for the direct-mode revert: until the signal says otherwise, the
+		// current value is the confirmed one (mirrors legacy ch5-toggle's _cleanValue).
+		this._cleanValue = this.value;
+
+		// Apply join offsets to template child elements (if any). Zero-cost when absent.
+		// Called after super.connectedCallback() so contractname is resolved.
+		this.applyJoinOffsets();
 
 		this.logStop();
 	}
 
 	public disconnectedCallback() {
 		this.logStart('disconnectedCallback()');
-		
+
 		// Release signal subscriptions (names kept so connectedCallback re-subscribes).
 		this.clearSignalSubscription(this.receiveStateValue);
-		this.clearSignalSubscription(this.receiveStateLabel);
+		this.clearSignalSubscription(this.receiveStateScriptLabelHtml);
 
-		// Destroy the pressable (releases event listeners).
-		if (this._pressable) {
-			this._pressable.destroy();
-			this._pressable = null;
-		}
+		// Drop any in-flight revert so a detached toggle runs no timer.
+		this.clearValueSyncTimer();
+
+		// Tear down the pressable's listeners; the object is kept for reuse on reconnect.
+		this.unwirePressable();
 
 		// Let the base release its own opt-in subscriptions (receiveStateEnable / receiveStateShow).
 		super.disconnectedCallback();
@@ -409,8 +458,9 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Handles the main label: creates the element when content is set, destroys it when empty.
-	 * LAZY OPTIMIZATION: Only creates the DOM node when there's content to show.
+	 * Renders the main label, resolving the active source by priority:
+	 * `receivestatescriptlabelhtml` (signal, HTML) over the static text `label`.
+	 * LAZY OPTIMIZATION: only creates the DOM node when there is content to show.
 	 */
 	private handleLabel() {
 		this.log('handleLabel(', this.label, ')');
@@ -418,25 +468,43 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			return;
 		}
 
-		const hasContent = this.label && this.label.trim().length > 0;
+		let html = '';
+		let text = '';
+		if (this.receiveStateScriptLabelHtml) {
+			html = this.scriptLabelHtml;
+		} else {
+			text = this.label;
+		}
 
-		if (hasContent) {
-			// Create the label element if it doesn't exist
+		if (html || text) {
 			if (!this._elLabel) {
 				this._elLabel = document.createElement('span');
 				this._elLabel.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__label`);
-				// Insert before the handle
 				this.insertBefore(this._elLabel, this._elHandle);
 			}
-			this._elLabel.innerText = this.label;
-			this._elLabel.hidden = false;
-		} else {
-			// Remove the label element if it exists and is empty
-			if (this._elLabel) {
-				this._elLabel.remove();
-				this._elLabel = null;
+			if (html) {
+				this._elLabel.innerHTML = this.decodeInnerHTMLForAttribute(html);
+			} else {
+				// textContent both renders plain text and clears any HTML left by a previous pass.
+				this._elLabel.textContent = text;
 			}
+		} else if (this._elLabel) {
+			this._elLabel.remove();
+			this._elLabel = null;
 		}
+	}
+
+	/**
+	 * Decodes the HTML entities allowed in an innerHTML-rendered label before it is
+	 * written into the span. Mirrors ch5-button / ch5-advance-button / ch5-text
+	 * exactly, including their single-occurrence `replace` semantics.
+	 */
+	private decodeInnerHTMLForAttribute(innerHTML: string): string {
+		return innerHTML.replace('&amp;', "&")
+			.replace('&lt;', "<")
+			.replace('&gt;', ">")
+			.replace('&quot;', '/"')
+			.replace("&apos;", "/'");
 	}
 
 	/**
@@ -570,19 +638,19 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Handles the toggle value (on/off state): updates aria-checked and host classes.
+	 * Reflects the on/off state as the `checked` attribute (present = on) plus
+	 * `aria-checked`, matching legacy ch5-toggle. The author's `value` attribute is
+	 * never written back, so an untouched toggle carries no `value` in the DOM.
+	 * `checked` is not observed, so this cannot re-enter attributeChangedCallback.
 	 */
 	private handleValue() {
 		this.log('handleValue(', this.value, ')');
-
-		// Update aria-checked to reflect the toggle state
-		this.setAttribute('aria-checked', this.value ? 'true' : 'false');
-
-		// Reflect the value as an attribute for CSS styling
-		if (this.value) {
-			this.setAttribute('value', '');
+		const value = this.value;
+		this.setAttribute('aria-checked', value ? 'true' : 'false');
+		if (value) {
+			this.setAttribute('checked', '');
 		} else {
-			this.removeAttribute('value');
+			this.removeAttribute('checked');
 		}
 	}
 
@@ -643,85 +711,139 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Writes a signal-delivered value to the internal store and triggers a re-render.
-	 * The signal has priority over the static `value` attribute.
+	 * Writes a signal-delivered value into the shared `value` slot (rendered by
+	 * {@link handleValue}). This is the confirmed state, so it also becomes the revert
+	 * baseline and cancels any in-flight value-sync timer.
 	 */
 	private applySignalValue(value: boolean): void {
 		this.log('applySignalValue(', value, ')');
-		// Use setValue to bypass the setter's signal-priority guard
-		this._ch5Properties.setValue<boolean>('value', value);
-		this.handleValue();
+		this.value = value;
+		this._cleanValue = value;
+		this.clearValueSyncTimer();
 	}
 
 	/**
-	 * Reacts to a `receivestatelabel` name change: tears down the old subscription,
-	 * then (re)subscribes when connected.
+	 * Reacts to a `receivestatescriptlabelhtml` name change: tears down the old
+	 * subscription, then (re)subscribes when connected.
 	 */
-	private handleReceiveStateLabel(oldSignalName: string): void {
-		this.log('handleReceiveStateLabel(', oldSignalName, ')');
+	private handleReceiveStateScriptLabelHtml(oldSignalName: string): void {
+		this.log('handleReceiveStateScriptLabelHtml(', oldSignalName, ')');
 		this.clearSignalSubscription(oldSignalName);
 
-		const signalName = this.receiveStateLabel;
-		if (signalName && this.isConnected) {
-			this.subscribeReceiveStateLabel();
+		if (this.receiveStateScriptLabelHtml && this.isConnected) {
+			this.subscribeReceiveStateScriptLabelHtml();
 		}
+		// The label source is selected by the signal name's presence, so a name change
+		// flips which slot renders.
+		this.handleLabel();
 	}
 
-	/** Subscribes the `receivestatelabel` string signal to {@link applySignalLabel}. */
-	private subscribeReceiveStateLabel(): void {
-		this.log('subscribeReceiveStateLabel()');
+	/** Subscribes the `receivestatescriptlabelhtml` string signal to {@link applySignalScriptLabelHtml}. */
+	private subscribeReceiveStateScriptLabelHtml(): void {
+		this.log('subscribeReceiveStateScriptLabelHtml()');
 		this.subscribeSignal<string>(
-			this.receiveStateLabel,
+			this.receiveStateScriptLabelHtml,
 			'string',
-			this._onSignalLabelValue
+			this._onSignalScriptLabelHtmlValue
 		);
 	}
 
 	/**
-	 * Writes a signal-delivered label to the internal store and triggers a re-render.
-	 * The signal has priority over the static `label` attribute.
+	 * Writes a signal-delivered HTML label into the `scriptLabelHtml` slot (rendered
+	 * by {@link handleLabel} via `innerHTML`). The store's equality check skips
+	 * redundant re-renders.
 	 */
-	private applySignalLabel(value: string): void {
-		this.log('applySignalLabel(', value, ')');
-		// Use setValue to bypass the setter's signal-priority guard
-		this._ch5Properties.setValue<string>('label', value ?? '');
-		this.handleLabel();
+	private applySignalScriptLabelHtml(value: string): void {
+		this.log('applySignalScriptLabelHtml(', value, ')');
+		this.scriptLabelHtml = value ?? '';
 	}
 
 	/**
-	 * Handles the pressed state change from Ch5LightPressable: on release, toggle the
-	 * value and send the signal (if configured).
+	 * (Re)wires the shared Ch5LightPressable on the handle. Created lazily and reused
+	 * across reconnects (the pressable's `init()` is re-callable after `destroy()`).
+	 */
+	private wirePressable(): void {
+		if (!this._elHandle) {
+			return;
+		}
+		this.log('wirePressable()');
+		if (!this._pressable) {
+			this._pressable = new Ch5LightPressable(this, this._elHandle, undefined, this._onPressedChange);
+		}
+		this._pressable.init();
+	}
+
+	/**
+	 * Tears down the pressable's listeners (releasing first if a press is still in
+	 * flight). The object is kept for reuse. Safe when nothing was wired.
+	 */
+	private unwirePressable(): void {
+		this.log('unwirePressable()');
+		this._pressable?.destroy();
+	}
+
+	/**
+	 * Pressable onChange handler: flips the value on release, pulses the opt-in
+	 * `sendeventonclick` signal, emits `change`, and arms the direct-mode revert.
 	 */
 	private handlePressedChange(pressed: boolean): void {
 		this.log('handlePressedChange(', pressed, ')');
-		if (!pressed) {
-			// On release, toggle the value
-			const newValue = !this.value;
-			this.value = newValue;
-
-			// Send the signal if configured
-			if (this.sendEventOnClick && this._signals !== null) {
-				this._signals.sendBoolean(this.sendEventOnClick, newValue);
-			}
+		if (pressed) {
+			return;
 		}
+		const newValue = !this.value;
+		this.value = newValue;
+
+		this.sendClickValue();
+		this.dispatchEvent(new CustomEvent('change', { detail: { value: newValue }, bubbles: true }));
+		this.armValueSyncTimer();
 	}
 
-	//#endregion
-
-	//#region Helpers
+	/**
+	 * Publishes the `sendeventonclick` signal as a MOMENTARY pulse (`true` then
+	 * immediately `false`), matching legacy ch5-toggle's `handleSendEventOnClick` -
+	 * the toggle's new state is reported by the control system over
+	 * `receivestatevalue`, not by this join. The signal helper is created lazily here
+	 * so a send-only toggle (no receiveState*) still sends.
+	 */
+	private sendClickValue(): void {
+		const signalName = this.sendEventOnClick;
+		if (!signalName) {
+			return;
+		}
+		this.log('sendClickValue(', signalName, ')');
+		const signals = (this._signals ??= new Ch5LightSignal());
+		signals.sendBoolean(signalName, true);
+		signals.sendBoolean(signalName, false);
+	}
 
 	/**
-	 * Coerces a boolean attribute from the DOM. Mirrors Ch5LightBaseClass pattern.
+	 * Starts the direct-mode revert window after a press, matching legacy ch5-toggle's
+	 * `setDirtyHandler()`. Armed unconditionally: with no `receivestatevalue` to
+	 * confirm the press, nothing updates the baseline, so the toggle shows the new
+	 * state for `signalValueSyncTimeout` ms and then springs back.
 	 */
-	protected coerceBooleanAttribute(attrName: string, defaultValue: boolean): boolean {
-		if (!this.hasAttribute(attrName)) {
-			return defaultValue;
+	private armValueSyncTimer(): void {
+		this.clearValueSyncTimer();
+		this._valueSyncTimer = window.setTimeout(this._onValueSyncTimeout, this.signalValueSyncTimeout);
+	}
+
+	/**
+	 * Revert window elapsed: the control system never echoed the press back, so fall
+	 * back to the last signal-confirmed value.
+	 */
+	private valueSync(): void {
+		this.log('valueSync(', this._cleanValue, ')');
+		this._valueSyncTimer = null;
+		this.value = this._cleanValue;
+	}
+
+	/** Cancels an in-flight revert. Safe when none is running. */
+	private clearValueSyncTimer(): void {
+		if (this._valueSyncTimer !== null) {
+			window.clearTimeout(this._valueSyncTimer);
+			this._valueSyncTimer = null;
 		}
-		const val = this.getAttribute(attrName);
-		if (val === null || val === 'false') {
-			return false;
-		}
-		return true;
 	}
 
 	//#endregion

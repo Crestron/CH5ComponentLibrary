@@ -30,17 +30,20 @@ management:
 
 | Feature | Supported? | Implementation |
 |---|---|---|
-| `value` (on/off state) | ✅ | Boolean attribute + aria-checked |
+| `value` (on/off state) | ✅ | `checked` attribute + `aria-checked` |
 | `handleshape` (circle/rectangle) | ✅ | Pure-CSS (styled via `[handleshape]` selector, no JS) |
 | `size` (x-small → x-large) | ✅ | Pure-CSS (styled via `[size]` selector, no JS) |
 | `label` | ✅ | **Lazy DOM**: element created only when content is set |
 | `labelOn` / `labelOff` | ✅ | **Lazy DOM**: element created only when content is set |
 | `iconOn` / `iconOff` | ✅ | **Lazy DOM**: element created only when content is set |
 | `receivestatevalue` (signal → value) | ✅ | Boolean signal with write-through |
-| `receivestatelabel` (signal → label) | ✅ | String signal with write-through |
-| `sendeventonclick` (send boolean on press/release) | ✅ | Via `Ch5LightPressable` |
+| `receivestatescriptlabelhtml` (signal → label HTML) | ✅ | String signal, rendered via `innerHTML` |
+| `sendeventonclick` (momentary pulse on release) | ✅ | Via `Ch5LightPressable` |
+| `signalvaluesynctimeout` (direct-mode revert) | ✅ | Reverts to last signal-confirmed value |
+| `change` event (`detail: { value }`, bubbles) | ✅ | Dispatched on release |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
-| `mode` (direct/submit) | ❌ | Out of scope for v1 (use `ch5-toggle` if needed) |
+| `feedbackmode="submit"`, `submit()` / `reset()`, `dirty` / `clean` events | ❌ | Out of scope (use `ch5-toggle` if needed) |
+| `orientation` | ❌ | Out of scope |
 
 ### Dimensional compatibility
 
@@ -114,7 +117,7 @@ components.
 
 | Attribute (lowercase) | Property (camelCase) | Type | Default | Notes |
 |---|---|---|---|---|
-| `value` | `value` | `boolean` | `false` | Toggle state: `true` = on, `false` = off. Updates `aria-checked` and reflected attribute. |
+| `value` | `value` | `boolean` | `false` | Toggle state. Reflected as the `checked` attribute (present = on) + `aria-checked`, matching legacy `ch5-toggle`. The `value` attribute itself is never written back. |
 | `label` | `label` | `string` | `''` | Main label text above/beside toggle. **LAZY**: element created only when set. |
 | `labelon` | `labelOn` | `string` | `''` | Text inside toggle when ON (e.g., "ON", "I"). **LAZY**: element created only when set. |
 | `labeloff` | `labelOff` | `string` | `''` | Text inside toggle when OFF (e.g., "OFF", "O"). **LAZY**: element created only when set. |
@@ -122,9 +125,11 @@ components.
 | `iconoff` | `iconOff` | `string` (classes) | `''` | Icon class(es) inside toggle when OFF (e.g., "fas fa-times"). **LAZY**: element created only when set. |
 | `handleshape` | *(none — static attribute, CSS-only)* | enum | `circle` | One of `'circle'`, `'rectangle'`. Any unrecognized value falls back to `circle`. **Pure-CSS**: styled via `[handleshape]` selector, no JS. |
 | `size` | *(none — static attribute, CSS-only)* | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. **Pure-CSS**: styled via `[size]` selector, no JS. |
-| `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value` property. |
-| `receivestatelabel` | `receiveStateLabel` | `string` (signal name) | `''` | String signal driving main label. Write-through to `label` property. |
-| `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes the new toggle state (`true`/`false`) on each press/release via `Ch5LightPressable`. |
+| `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value`; also sets the revert baseline and cancels the sync timer. |
+| `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal driving the main label **as HTML**. Writes into the `scriptLabelHtml` slot and outranks the static `label`. |
+| *(none — runtime slot)* | `scriptLabelHtml` | `string` | `''` | Holds the value delivered by `receivestatescriptlabelhtml`. Rendered via `innerHTML`; not an author attribute. |
+| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | How long to wait for `receivestatevalue` to confirm a press before reverting. Ignored when no `receivestatevalue` is set. |
+| `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a **momentary pulse** (`true` then `false`) on each release — matches legacy `ch5-toggle`. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
 | `disabled` | *(none)* | boolean | — | **Not handled in JS at all** — styled entirely via CSS `[disabled]` |
@@ -145,8 +150,16 @@ components.
 
 - `registerCustomElement()` — idempotent `customElements.define(...)` guard.
 - `observedAttributes` — merges `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES`
-  with this component's own `OBSERVED_ATTRIBUTES` (`label`, `labelon`, `labeloff`,
-  `iconon`, `iconoff`, `value`, `receivestatevalue`, `receivestatelabel`, `sendeventonclick`).
+  with this component's own `OBSERVED_ATTRIBUTES` (`label`, `scriptlabelhtml`, `labelon`,
+  `labeloff`, `iconon`, `iconoff`, `value`, `signalvaluesynctimeout`, `receivestatevalue`,
+  `receivestatescriptlabelhtml`, `sendeventonclick`).
+
+### Events
+
+| Event | Detail | Bubbles | When |
+|---|---|---|---|
+| `change` | `{ value: boolean }` | ✅ | On release, after the value flips and the click pulse is sent. Matches legacy `ch5-toggle`. |
+| `press` / `release` | — | ✅ | From `Ch5LightPressable`. |
 
 ---
 
@@ -279,7 +292,7 @@ per-render).
 
 ---
 
-## 6. Signal wiring deep dive (`receivestatevalue` / `receivestatelabel` / `sendeventonclick`)
+## 6. Signal wiring deep dive (`receivestatevalue` / `receivestatescriptlabelhtml` / `sendeventonclick`)
 the same signal name twice is a no-op.
 
 ### 6.2 Why the setters use the old-value parameter
@@ -323,42 +336,93 @@ Key lifecycle guarantees:
 ### 6.4 Applying a signal value
 
 `applySignalValue(value)` is the `onValue` callback passed to `subscribeSignal`.
-It is the **only** place that writes `data-signal-value`:
+It **write-throughs into the shared `value` slot** (`this.value = value`), exactly
+as `ch5-button`'s `applySignalLabel` writes into its `label` slot:
 
-- Writes `"true"`/`"false"` as a **string** — the attribute is always present
-  once a signal is subscribed (never removed), because `"false"` is meaningfully
-  different from "no signal" (it forces *not on*, whereas removing the attribute
-  lets the static `value` attribute regain control).
-- Also calls `_ch5Properties.setValue('value', value)` (bypass setter to avoid
-  signal-priority guard) and `handleValue()` to update `aria-checked` and CSS classes.
+- There is **no** `data-signal-value` shadow channel. `value` is not a pure-CSS
+  attribute — a press mutates it too — so both writers share one slot and the last
+  writer wins. A press updates optimistically; §6.6 covers what happens if the
+  control system never confirms it.
+- Going through the setter (not `setValue`) keeps the store's equality check in
+  play, so a signal that republishes an unchanged value performs **no** DOM write.
+  At 1000 instances on a chatty join this is the difference between zero and 1000
+  `setAttribute` calls per tick.
+- `handleValue()` then reflects the state as the `checked` attribute (present = on)
+  plus `aria-checked`, matching legacy `ch5-toggle`. The author's `value` attribute
+  is never written back, so an untouched toggle carries no `value` in the DOM.
+  `checked` is not observed, so the reflection cannot re-enter
+  `attributeChangedCallback` at all.
+- The arriving value is also the **confirmed** state, so `applySignalValue` records
+  it as the revert baseline (`_cleanValue`) and cancels any in-flight sync timer.
+
+`applySignalScriptLabelHtml` follows the same write-through rule, but into the
+dedicated `scriptLabelHtml` slot rather than `label` — the two label sources are
+kept separate so that clearing the signal restores the static `label`.
+`handleLabel()` resolves the priority (matching legacy `ch5-toggle`, which routes
+`receivestatescriptlabelhtml` through the label slot as HTML):
+
+```
+receivestatescriptlabelhtml set?  → render scriptLabelHtml via innerHTML
+otherwise                         → render label via textContent
+neither has content               → destroy the label element
+```
+
+The HTML path runs through a private `decodeInnerHTMLForAttribute()` — the same
+helper `ch5-button` / `ch5-advance-button` / `ch5-text` each carry — which
+un-escapes the entity set the legacy components allowed.
 
 ### 6.5 The send signal — `sendEventOnClick`
 
 `sendEventOnClick` is a **send** (outbound) signal: on user interaction the toggle
-*publishes* a boolean rather than consuming one. It is a plain **momentary** pulse
-— no repeat-digital — sending the **new toggle state** on each click:
+*publishes* rather than consumes. It is a **momentary pulse**, matching legacy
+`ch5-toggle.handleSendEventOnClick()`:
 
-- `click` → toggle the value → publish the new state (`true` or `false`)
+- release → flip the value → `sendBoolean(name, true)` then `sendBoolean(name, false)`
 
-**Publish path.** The shared `Ch5LightSignal` helper provides a stateless
-`sendBoolean(name, value)` that does `getBooleanSignal(name).publish(value)` —
-a **plain boolean** (not the repeat-digital object form), matching the expected
-behavior for a toggle switch. The toggle reuses the same lazy `_signals` helper
-it uses for receive signals (safe because both send methods track no state).
+Note it does **not** send the new toggle state. The join is a button-press style
+pulse; the resulting state comes back from the control system over
+`receivestatevalue`. (This is the one place where the toggle deliberately differs
+from `ch5-button`, which uses `sendRepeatDigital`.)
 
-**Zero-cost when absent (opt-in).** The click handler (`_onClick`) is a cached
-class field, created ONCE per instance — same pattern/rationale as `_onValueChange`
-(§8.1) and the `receiveState*` `onValue` callbacks (§8.3) — rather than allocated
-inline in `wireSendEventOnClick()`. That method runs on every connect/reconnect,
-so an inline arrow there would reallocate on every reconnect, not just once per
-instance; a `_clickListenerWired` flag now tracks attach/detach state instead of
-nulling the handler field. The listener itself is attached **only** while a
-`sendeventonclick` name is set, so signal-free toggles attach no listeners at all.
-It is torn down in `disconnectedCallback` and re-attached in `connectedCallback`
-(mirroring the receive-signal teardown), and removed immediately when the attribute
-is cleared. Because `disabled` is CSS `pointer-events: none` on the host, a
-disabled toggle never fires `click`, so no send is published while disabled — no
-JS guard needed.
+**Zero-cost when absent (opt-in).** There is no separate click listener: the send
+is driven by the shared `Ch5LightPressable`'s `onChange` (`_onPressedChange`, a
+cached class field), so no extra listener is attached per instance. The signal
+helper is created lazily at the send site with
+`(this._signals ??= new Ch5LightSignal())`, so a **send-only** toggle (no
+`receivestate*` attribute) still allocates it and still sends. Because `disabled`
+is CSS `pointer-events: none` on the host, a disabled toggle never receives a
+pointer event, so nothing is published while disabled — no JS guard needed.
+
+The same release also dispatches a bubbling `change` CustomEvent with
+`detail: { value }`, matching legacy `ch5-toggle._dispatchEvents()`.
+
+### 6.6 Direct-mode value sync (`signalvaluesynctimeout`)
+
+A press flips `value` **optimistically** — the UI reacts immediately rather than
+waiting for a round trip. Legacy `ch5-toggle` guards that optimism with a revert
+timer, and this component reproduces it exactly:
+
+1. On release, `armValueSyncTimer()` starts a `setTimeout` for
+   `signalValueSyncTimeout` ms (default **1500**, same as legacy).
+2. If `receivestatevalue` delivers a value first, `applySignalValue` records it as
+   `_cleanValue` and cancels the timer — the press was confirmed.
+3. If the timer fires, `valueSync()` restores `_cleanValue`, undoing the
+   unconfirmed press.
+
+`_cleanValue` is seeded from the current `value` in `connectedCallback`, and the
+timer is cleared in `disconnectedCallback` so a detached toggle runs no timer.
+
+**Consequence for a signal-free toggle (intentional).** With no `receivestatevalue`
+nothing ever updates `_cleanValue`, so a click shows the ON state for 1500 ms and
+then springs back to the connect-time state. This is exactly what legacy does: the
+toggle is a *request* to the control system, and it only latches once the control
+system echoes the new state back.
+
+The submit half of legacy's `feedbackmode` — `feedbackmode="submit"`,
+`submit()` / `reset()`, `getDirty()` / `setDirty()` / `setClean()`, and the
+`dirty` / `clean` events with their `ondirty` / `onclean` inline handlers — is
+**not** implemented; it belongs to the `ch5-form` contract, which the light family
+does not participate in.
 
 ---
 
@@ -367,22 +431,34 @@ JS guard needed.
 ### 7.1 DOM shape
 
 ```
-<ch5-light-toggle class="ch5-light-toggle ch5-light-toggle--on|--off" 
+<ch5-light-toggle class="ch5-light-toggle"
                   handleshape="circle|rectangle"?
-                  data-signal-value="true|false"?
-                  aria-checked="true|false">
-  <div class="ch5-light-toggle--toggle">
-    <div class="ch5-light-toggle--track"></div>
-    <div class="ch5-light-toggle--handle"></div>
-  </div>
+                  size="x-small|small|regular|large|x-large"?
+                  value="true|false"
+                  aria-checked="true|false"
+                  role="switch"
+                  tabindex="0">
+  <span class="ch5-light-toggle__label">?</span>
+  <span class="ch5-light-toggle__handle">
+    <i class="ch5-light-toggle__off-icon"></i>?
+    <span class="ch5-light-toggle__off-label"></span>?
+    <i class="ch5-light-toggle__on-icon"></i>?
+    <span class="ch5-light-toggle__on-label"></span>?
+    <a class="ch5-light-toggle__knob"></a>
+  </span>
 </ch5-light-toggle>
 ```
 
-- `handleshape` is styled purely via CSS attribute selectors (no JS).
-- `value` drives the `aria-checked` attribute and the `--on` / `--off` CSS class
-  on the host.
-- `data-signal-value` is the signal-driven channel that overrides the static
-  `value` when a `receivestatevalue` signal is bound.
+Elements marked `?` exist only when their attribute is set. The on/off state is
+reflected as the `checked` attribute on the host (present = on), which is what the
+theme selectors match (`ch5-light-toggle[checked]` / `:not([checked])`). The
+author's `value` attribute is never written back, so an untouched toggle carries
+no state attribute at all — matching legacy `ch5-toggle`.
+
+- `handleshape` and `size` are styled purely via CSS attribute selectors (no JS).
+- `value` drives `aria-checked` and the `checked` attribute on the host; there is
+  no `--on` / `--off` class and no `data-signal-value` channel (a press and the
+  `receivestatevalue` signal share the one `value` slot — see §6.4).
 
 ### 7.2 Lazy creation, cached references
 
@@ -509,9 +585,13 @@ public constructor() {
 ### 8.5 Lazy allocation of opt-in machinery
 
 **Rule:** `_signals` (`Ch5LightSignal`) is created with `(this._signals ??= new Ch5LightSignal())`
-only on first signal use. Inner DOM (`_elToggle`, `_elTrack`, `_elHandle`) is
-created lazily and **cached**, updated in place — never recreated per attribute
-change. `createInternalHtml()` runs once, guarded by `_isInitialized`.
+only on first signal use. `Ch5LightPressable` is likewise allocated on first
+connect and then **reused** across reconnects (`wirePressable` / `unwirePressable`
+attach and detach its listeners without discarding the object). Optional inner DOM
+(`_elLabel`, `_elIconOn`, `_elLabelOn`, `_elIconOff`, `_elLabelOff`) is created
+lazily and **cached**, updated in place — never recreated per attribute change.
+`createInternalHtml()` runs once, guarded by `_isInitialized`. The value-sync
+timer is only armed when `receivestatevalue` is set.
 
 **Why:** Signal-free toggles pay zero for signal machinery; simple toggles don't
 pay for complex DOM until needed.
@@ -529,8 +609,10 @@ disconnect.
 
 ```ts
 public disconnectedCallback() {
-    this.clearSignalSubscription(this.receiveStateValue);  // releases rxjs subscription
-    this.unwireSendEventOnClick();                         // removes click listener
+    this.clearSignalSubscription(this.receiveStateValue);            // releases rxjs subscription
+    this.clearSignalSubscription(this.receiveStateScriptLabelHtml);  // releases rxjs subscription
+    this.clearValueSyncTimer();                                      // drops the pending revert
+    this.unwirePressable();                                          // detaches pointer listeners
     super.disconnectedCallback();
 }
 ```
@@ -580,3 +662,18 @@ If you need to add a new attribute to this component, **classify it first**
   (pure-CSS), `value` (JS-rendered), `receivestatevalue` (shadow-channel signal),
   and `sendeventonclick` (send signal). Follows the `ch5-button` reference
   implementation pattern at 1000-instance scale.
+- **Legacy parity pass** — aligned runtime behavior with `ch5-toggle` while keeping
+  the `ch5-button` code structure:
+  - `sendeventonclick` now sends a **momentary pulse** (`true` then `false`)
+    instead of the new toggle state.
+  - Added the bubbling `change` event (`detail: { value }`).
+  - Added direct-mode value sync (`signalvaluesynctimeout`, default 1500): a press
+    without a confirming `receivestatevalue` springs back after the timeout, as in
+    legacy.
+  - State is reflected as the `checked` attribute (legacy's contract) instead of
+    `value="true"`, so an untouched toggle has no state attribute in the DOM.
+  - Replaced the invented `receivestatelabel` with legacy's
+    `receivestatescriptlabelhtml`, rendered via `innerHTML` through a private
+    `decodeInnerHTMLForAttribute()` helper (mirroring `ch5-button`'s).
+  - Intentionally **not** ported: `feedbackmode="submit"` / form contract,
+    `orientation`.
