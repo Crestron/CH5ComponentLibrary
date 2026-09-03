@@ -30,17 +30,20 @@ management:
 
 | Feature | Supported? | Implementation |
 |---|---|---|
-| `value` (on/off state) | ✅ | Boolean attribute + aria-checked |
+| `value` (on/off state) | ✅ | Reflected as the `checked` attribute + `aria-checked` |
 | `handleshape` (circle/rectangle) | ✅ | Pure-CSS (styled via `[handleshape]` selector, no JS) |
 | `size` (x-small → x-large) | ✅ | Pure-CSS (styled via `[size]` selector, no JS) |
 | `label` | ✅ | **Lazy DOM**: element created only when content is set |
 | `labelOn` / `labelOff` | ✅ | **Lazy DOM**: element created only when content is set |
 | `iconOn` / `iconOff` | ✅ | **Lazy DOM**: element created only when content is set |
 | `receivestatevalue` (signal → value) | ✅ | Boolean signal with write-through |
-| `receivestatelabel` (signal → label) | ✅ | String signal with write-through |
-| `sendeventonclick` (send boolean on press/release) | ✅ | Via `Ch5LightPressable` |
+| `receivestatescriptlabelhtml` (signal → label) | ✅ | String signal written into the `label` slot as HTML |
+| `sendeventonclick` | ✅ | Momentary pulse (`true` then `false`) on click |
+| `signalvaluesynctimeout` | ✅ | Reverts an unconfirmed local change after the timeout |
+| `change` event | ✅ | `CustomEvent<{ value }>`, bubbling |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
-| `mode` (direct/submit) | ❌ | Out of scope for v1 (use `ch5-toggle` if needed) |
+| `orientation` (horizontal/vertical) | ❌ | Out of scope |
+| `feedbackmode="submit"`, `submit()` / `reset()`, dirty/clean events | ❌ | Out of scope (use `ch5-toggle` if needed) |
 
 ### Dimensional compatibility
 
@@ -59,7 +62,6 @@ graph TD
     Ch5LightBaseClass --> Ch5LightToggle
     Ch5LightProperties -. "owned by (1 instance)" .-> Ch5LightBaseClass
     Ch5LightSignal -. "owned lazily (0..1 instance)" .-> Ch5LightToggle
-    Ch5LightPressable -. "owned lazily (0..1 instance)" .-> Ch5LightToggle
 ```
 
 - **[Ch5LightBaseClass](../ch5-light-base/ch5-light-base-class.ts)** — abstract
@@ -78,12 +80,12 @@ graph TD
   `Ch5SignalFactory` (the same signal bus the rest of the library uses).
   Created **lazily**, only for toggles that actually use a `receivestate*`
   or `sendevent*` signal attribute.
-- **[Ch5LightPressable](../ch5-light-base/ch5-light-pressable.ts)** — shared
-  press/release behavior helper. Handles `pressed` attribute, bubbling
-  `press`/`release` events, and inline `onpress`/`onrelease` handlers (eval'd
-  on interaction). Created lazily on first connect.
 - **Ch5LightToggle** — this component. Owns its own DOM (with lazy creation
-  for optional elements) and wires the signals and press behavior.
+  for optional elements) and wires the signals and the click behavior.
+
+> **No `Ch5LightPressable`.** Legacy `ch5-toggle` binds a plain `click` listener
+> in `attachEventListeners()` and has no `pressed` attribute and no
+> `press`/`release` events. This component matches that.
 
 ### Why not extend `Ch5Common` / `Ch5BaseClass`?
 
@@ -114,7 +116,7 @@ components.
 
 | Attribute (lowercase) | Property (camelCase) | Type | Default | Notes |
 |---|---|---|---|---|
-| `value` | `value` | `boolean` | `false` | Toggle state: `true` = on, `false` = off. Updates `aria-checked` and reflected attribute. |
+| `value` | `value` | `boolean` | `false` | Toggle state. Reflected to the host as the **`checked`** attribute (presence = ON) plus `aria-checked`. The `value` attribute itself is never written back. A bare `value` (empty string) resolves to `false`, matching legacy's `valueOnAttributeEmpty: false`. Unlike `label`, there is **no** signal-priority guard — legacy declares no `nameForSignal` on `value`, so last writer wins. |
 | `label` | `label` | `string` | `''` | Main label text above/beside toggle. **LAZY**: element created only when set. |
 | `labelon` | `labelOn` | `string` | `''` | Text inside toggle when ON (e.g., "ON", "I"). **LAZY**: element created only when set. |
 | `labeloff` | `labelOff` | `string` | `''` | Text inside toggle when OFF (e.g., "OFF", "O"). **LAZY**: element created only when set. |
@@ -123,11 +125,12 @@ components.
 | `handleshape` | *(none — static attribute, CSS-only)* | enum | `circle` | One of `'circle'`, `'rectangle'`. Any unrecognized value falls back to `circle`. **Pure-CSS**: styled via `[handleshape]` selector, no JS. |
 | `size` | *(none — static attribute, CSS-only)* | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. **Pure-CSS**: styled via `[size]` selector, no JS. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value` property. |
-| `receivestatelabel` | `receiveStateLabel` | `string` (signal name) | `''` | String signal driving main label. Write-through to `label` property. |
-| `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes the new toggle state (`true`/`false`) on each press/release via `Ch5LightPressable`. |
+| `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over the static `label`. |
+| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
+| `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
-| `disabled` | *(none)* | boolean | — | **Not handled in JS at all** — styled entirely via CSS `[disabled]` |
+| `disabled` | *(none)* | boolean | — | Styling is entirely CSS (`[disabled]`). Observed only so `handleAriaState()` can keep `aria-disabled` / `tabindex` in step, matching legacy `addAriaAttributes()`. |
 | `receivestateenable` | `receiveStateEnable` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshow` | `receiveStateShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `sendeventonshow` | `sendEventOnShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
@@ -146,7 +149,14 @@ components.
 - `registerCustomElement()` — idempotent `customElements.define(...)` guard.
 - `observedAttributes` — merges `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES`
   with this component's own `OBSERVED_ATTRIBUTES` (`label`, `labelon`, `labeloff`,
-  `iconon`, `iconoff`, `value`, `receivestatevalue`, `receivestatelabel`, `sendeventonclick`).
+  `iconon`, `iconoff`, `value`, `signalvaluesynctimeout`, `receivestatevalue`,
+  `receivestatescriptlabelhtml`, `sendeventonclick`).
+
+### Events
+
+| Event | Detail | Bubbles | Notes |
+|---|---|---|---|
+| `change` | `{ value: boolean }` | ✅ | Dispatched on each user click, matching legacy `ch5-toggle`. Not fired for signal-driven changes or for the revert. |
 
 ---
 
@@ -280,7 +290,7 @@ per-render).
 
 ---
 
-## 6. Signal wiring deep dive (`receivestatevalue` / `receivestatelabel` / `sendeventonclick`)
+## 6. Signal wiring deep dive (`receivestatevalue` / `receivestatescriptlabelhtml` / `sendeventonclick`)
 the same signal name twice is a no-op.
 
 ### 6.2 Why the setters use the old-value parameter
@@ -324,42 +334,77 @@ Key lifecycle guarantees:
 ### 6.4 Applying a signal value
 
 `applySignalValue(value)` is the `onValue` callback passed to `subscribeSignal`.
-It is the **only** place that writes `data-signal-value`:
+It mirrors legacy's `receiveStateValue` feedback path:
 
-- Writes `"true"`/`"false"` as a **string** — the attribute is always present
-  once a signal is subscribed (never removed), because `"false"` is meaningfully
-  different from "no signal" (it forces *not on*, whereas removing the attribute
-  lets the static `value` attribute regain control).
-- Also calls `_ch5Properties.setValue('value', value)` (bypass setter to avoid
-  signal-priority guard) and `handleValue()` to update `aria-checked` and CSS classes.
+- `_ch5Properties.setValue('value', value)` — bypasses the setter's
+  signal-priority guard.
+- `_cleanValue = value` — the signal is authoritative, so this becomes the
+  confirmed value.
+- `clearValueSyncTimer()` — feedback arrived, so any pending revert is cancelled.
+- `handleValue()` — reflects `checked` and `aria-checked`.
+
+**Label priority.** `applySignalScriptLabelHtml(value)` writes into the **same**
+`label` slot rather than a separate element, matching legacy's
+`setForSignalResponse("label", ...)`. The `label` setter returns early while a
+`receivestatescriptlabelhtml` name is set, so the signal always wins. Both paths
+render through `innerHTML` (legacy `handleLabel()` does the same), after passing
+through `decodeInnerHTMLForAttribute()`.
 
 ### 6.5 The send signal — `sendEventOnClick`
 
-`sendEventOnClick` is a **send** (outbound) signal: on user interaction the toggle
-*publishes* a boolean rather than consuming one. It is a plain **momentary** pulse
-— no repeat-digital — sending the **new toggle state** on each click:
+`sendEventOnClick` is a **send** (outbound) signal. Legacy
+`handleSendEventOnClick()` publishes a **momentary pulse** — `true` immediately
+followed by `false` — and does *not* send the resulting toggle state:
 
-- `click` → toggle the value → publish the new state (`true` or `false`)
+```ts
+signals.sendBoolean(signalName, true);
+signals.sendBoolean(signalName, false);
+```
 
-**Publish path.** The shared `Ch5LightSignal` helper provides a stateless
-`sendBoolean(name, value)` that does `getBooleanSignal(name).publish(value)` —
-a **plain boolean** (not the repeat-digital object form), matching the expected
-behavior for a toggle switch. The toggle reuses the same lazy `_signals` helper
-it uses for receive signals (safe because both send methods track no state).
+**Interaction model.** Legacy binds a plain `click` listener on the host in
+`attachEventListeners()`. This component does the same via a cached `_onClick`
+class field (created ONCE per instance — same rationale as `_onValueChange`,
+§8.1), attached in `connectedCallback` and removed in `disconnectedCallback`,
+with a `_clickWired` flag keeping it idempotent across reconnects. There is **no**
+`Ch5LightPressable`, no `pressed` attribute and no `press`/`release` events —
+legacy `ch5-toggle` has none of those.
 
-**Zero-cost when absent (opt-in).** The click handler (`_onClick`) is a cached
-class field, created ONCE per instance — same pattern/rationale as `_onValueChange`
-(§8.1) and the `receiveState*` `onValue` callbacks (§8.3) — rather than allocated
-inline in `wireSendEventOnClick()`. That method runs on every connect/reconnect,
-so an inline arrow there would reallocate on every reconnect, not just once per
-instance; a `_clickListenerWired` flag now tracks attach/detach state instead of
-nulling the handler field. The listener itself is attached **only** while a
-`sendeventonclick` name is set, so signal-free toggles attach no listeners at all.
-It is torn down in `disconnectedCallback` and re-attached in `connectedCallback`
-(mirroring the receive-signal teardown), and removed immediately when the attribute
-is cleared. Because `disabled` is CSS `pointer-events: none` on the host, a
-disabled toggle never fires `click`, so no send is published while disabled — no
-JS guard needed.
+On click the component runs legacy's `toggleChecked()` sequence: flip `value` →
+pulse the send signal → arm the revert timer → dispatch a bubbling `change`
+event carrying `{ value }`.
+
+**Disabled.** The theme sets `pointer-events: none` for
+`[disabled]:not([data-signal-enable])` and for `[data-signal-enable="false"]`, so
+real clicks never reach a disabled toggle. `handleClick()` re-checks the same two
+attributes in the same precedence order (`isDisabled()`) purely to guard
+programmatic `.click()`, matching legacy's `if (this.disabled) return`.
+
+**ARIA.** `handleAriaState()` reproduces legacy `addAriaAttributes()`: it writes
+`aria-checked` and `aria-disabled`, sets `tabindex="0"` when enabled, and removes
+`tabindex` + calls `blur()` when disabled. It runs from `handleValue()`, from
+`connectedCallback`, and from `attributeChangedCallback` for `disabled` and
+`data-signal-enable` (both observed for this purpose only — neither has a store
+entry).
+
+### 6.6 Value sync (the 1500 ms spring-back)
+
+Legacy tracks a `cleanValue` (last value confirmed by feedback, seeded from the
+initial attribute at connect) and a `dirtyValue` (whatever the value currently
+is). `setDirtyHandler()` schedules `valueSync()` after
+`signalValueSyncTimeout` ms; `valueSync()` reverts to `cleanValue` when the two
+diverge. This component reproduces that exactly with `_cleanValue`,
+`_dirtyValue`, `armValueSyncTimer()` and `valueSync()`.
+
+Consequences, all matching legacy:
+
+- With **no** `receivestatevalue` bound, clicking shows the new state for
+  `signalvaluesynctimeout` ms and then springs back. This is intentional — the
+  control panel is expected to confirm the change over a feedback join.
+- With `receivestatevalue` bound, feedback arriving before the timeout updates
+  `_cleanValue` and cancels the timer, so the new state sticks.
+- `<ch5-light-toggle value="true">` still starts ON: `attributeChangedCallback`
+  runs before `connectedCallback` on upgrade, and `connectedCallback` then seeds
+  `_cleanValue = true`. A click turns it OFF and it springs back ON.
 
 ---
 
@@ -368,30 +413,41 @@ JS guard needed.
 ### 7.1 DOM shape
 
 ```
-<ch5-light-toggle class="ch5-light-toggle ch5-light-toggle--on|--off" 
+<ch5-light-toggle class="ch5-light-toggle"
                   handleshape="circle|rectangle"?
-                  data-signal-value="true|false"?
-                  aria-checked="true|false">
-  <div class="ch5-light-toggle--toggle">
-    <div class="ch5-light-toggle--track"></div>
-    <div class="ch5-light-toggle--handle"></div>
-  </div>
+                  size="x-small|small|regular|large|x-large"?
+                  checked?
+                  aria-checked="true|false"
+                  role="switch"
+                  tabindex="0">
+  <span class="ch5-light-toggle__label"></span>        <!-- lazy -->
+  <span class="ch5-light-toggle__handle">
+    <i    class="ch5-light-toggle__off-icon"></i>      <!-- lazy -->
+    <span class="ch5-light-toggle__off-label"></span>  <!-- lazy -->
+    <i    class="ch5-light-toggle__on-icon"></i>       <!-- lazy -->
+    <span class="ch5-light-toggle__on-label"></span>   <!-- lazy -->
+    <a    class="ch5-light-toggle__knob"></a>          <!-- always -->
+  </span>
 </ch5-light-toggle>
 ```
 
-- `handleshape` is styled purely via CSS attribute selectors (no JS).
-- `value` drives the `aria-checked` attribute and the `--on` / `--off` CSS class
-  on the host.
-- `data-signal-value` is the signal-driven channel that overrides the static
-  `value` when a `receivestatevalue` signal is bound.
+- `handleshape` and `size` are styled purely via CSS attribute selectors (no JS).
+- `value` is reflected as the **`checked`** attribute (presence = ON) plus
+  `aria-checked`. The theme styles `[checked]` / `:not([checked])`; it must never
+  style `[value]`, which is author input only and is never written back.
+- Handle children are appended in whatever order their attributes arrive; the
+  visual sequence is fixed by `order: 0..3` in `_light-toggle-content.scss`. The
+  knob is `position: absolute`, so it is out of flex flow and needs no ordering.
+  There is deliberately **no** DOM-ordering logic in the TypeScript.
 
 ### 7.2 Lazy creation, cached references
 
-`_elToggle`, `_elTrack`, `_elHandle` are created **lazily** (only when first
-needed) and **cached** as instance fields, then reused on subsequent updates —
-never destroyed and recreated on every attribute change. `createInternalHtml()`
-itself only runs **once**, guarded by `_isInitialized`, on the very first
-`connectedCallback`.
+`_elLabel`, `_elIconOn`, `_elIconOff`, `_elLabelOn`, `_elLabelOff` are created
+**lazily** (only when their attribute actually has content) and **cached** as
+instance fields, then reused on subsequent updates — never destroyed and
+recreated on every attribute change. `_elHandle` and `_elKnob` are always
+present. `createInternalHtml()` itself only runs **once**, guarded by
+`_isInitialized`, on the very first `connectedCallback`.
 
 ### 7.3 Disconnect/reconnect durability
 
@@ -510,8 +566,9 @@ public constructor() {
 ### 8.5 Lazy allocation of opt-in machinery
 
 **Rule:** `_signals` (`Ch5LightSignal`) is created with `(this._signals ??= new Ch5LightSignal())`
-only on first signal use. Inner DOM (`_elToggle`, `_elTrack`, `_elHandle`) is
-created lazily and **cached**, updated in place — never recreated per attribute
+only on first signal use. Optional inner DOM (`_elLabel`, `_elIconOn`,
+`_elIconOff`, `_elLabelOn`, `_elLabelOff`) is created lazily and **cached**,
+updated in place — never recreated per attribute
 change. `createInternalHtml()` runs once, guarded by `_isInitialized`.
 
 **Why:** Signal-free toggles pay zero for signal machinery; simple toggles don't
@@ -530,8 +587,10 @@ disconnect.
 
 ```ts
 public disconnectedCallback() {
-    this.clearSignalSubscription(this.receiveStateValue);  // releases rxjs subscription
-    this.unwireSendEventOnClick();                         // removes click listener
+    this.clearSignalSubscription(this.receiveStateValue);              // releases rxjs subscription
+    this.clearSignalSubscription(this.receiveStateScriptLabelHtml);
+    this.clearValueSyncTimer();                                        // cancels the pending revert
+    this.removeEventListener('click', this._onClick);                  // guarded by _clickWired
     super.disconnectedCallback();
 }
 ```
