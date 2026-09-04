@@ -230,11 +230,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static get observedAttributes(): string[] {
 		return [
 			...Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES,
-			...Ch5LightToggle.OBSERVED_ATTRIBUTES,
-			// Not backed by the store; observed only to keep the ARIA state in sync,
-			// mirroring legacy addAriaAttributes().
-			'disabled',
-			Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE
+			...Ch5LightToggle.OBSERVED_ATTRIBUTES
 		];
 	}
 
@@ -295,10 +291,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 				this.value = newValue !== null && newValue.trim() === ''
 					? false
 					: this.coerceBooleanAttribute('value', false);
-				break;
-			case 'disabled':
-			case Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE:
-				this.handleAriaState();
 				break;
 			case 'receivestatevalue':
 				this.receiveStateValue = newValue ?? '';
@@ -381,8 +373,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 
 		// Legacy seeds the confirmed value from the initial attribute at connect.
 		this._cleanValue = this.value;
-
-		this.handleAriaState();
 
 		this.logStop();
 	}
@@ -638,32 +628,8 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		} else {
 			this.removeAttribute('checked');
 		}
-		this.handleAriaState();
-	}
-
-	/**
-	 * Legacy addAriaAttributes(): keeps aria-checked / aria-disabled / tabindex in
-	 * step with the current state.
-	 */
-	private handleAriaState(): void {
-		const disabled = this.isDisabled();
-		if (disabled) {
-			this.removeAttribute('tabindex');
-			this.blur();
-		} else {
-			this.setAttribute('tabindex', '0');
-		}
-		this.setAttribute('aria-checked', this.value ? 'true' : 'false');
-		this.setAttribute('aria-disabled', disabled ? 'true' : 'false');
-	}
-
-	/**
-	 * Same precedence the theme uses: the receivestateenable channel outranks the
-	 * author's static `disabled`.
-	 */
-	private isDisabled(): boolean {
-		const signalEnable = this.getAttribute(Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE);
-		return signalEnable !== null ? signalEnable === 'false' : this.hasAttribute('disabled');
+		// role="switch" is meaningless without its state; `disabled` is left to CSS.
+		this.setAttribute('aria-checked', value ? 'true' : 'false');
 	}
 
 	// --- Shared signal plumbing ----------------------------------------------
@@ -774,11 +740,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	 */
 	private handleClick(): void {
 		this.log('handleClick()');
-		// Real pointer clicks are already blocked by the theme's pointer-events rule;
-		// this mirrors that precedence for programmatic .click() calls.
-		if (this.isDisabled()) {
-			return;
-		}
 		this.toggleChecked();
 	}
 

@@ -130,7 +130,7 @@ components.
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
-| `disabled` | *(none)* | boolean | — | Styling is entirely CSS (`[disabled]`). Observed only so `handleAriaState()` can keep `aria-disabled` / `tabindex` in step, matching legacy `addAriaAttributes()`. |
+| `disabled` | *(none)* | boolean | — | Not observed and not read by JS. Styling is entirely CSS (`[disabled]:not([disabled="false" i])`), matching `ch5-button`. |
 | `receivestateenable` | `receiveStateEnable` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshow` | `receiveStateShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `sendeventonshow` | `sendEventOnShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
@@ -373,18 +373,19 @@ On click the component runs legacy's `toggleChecked()` sequence: flip `value` �
 pulse the send signal → arm the revert timer → dispatch a bubbling `change`
 event carrying `{ value }`.
 
-**Disabled.** The theme sets `pointer-events: none` for
-`[disabled]:not([data-signal-enable])` and for `[data-signal-enable="false"]`, so
-real clicks never reach a disabled toggle. `handleClick()` re-checks the same two
-attributes in the same precedence order (`isDisabled()`) purely to guard
-programmatic `.click()`, matching legacy's `if (this.disabled) return`.
+**Disabled.** Handled entirely in CSS, exactly as `ch5-button` does it. The theme
+sets `pointer-events: none` for
+`[disabled]:not([disabled="false" i]):not([data-signal-enable])` and for
+`[data-signal-enable="false"]`, so clicks never reach a disabled toggle. There is
+**no** JS disabled check and `disabled` is **not** observed — `ch5-button` carries
+no disabled logic either, and adding it here would be dead weight.
 
-**ARIA.** `handleAriaState()` reproduces legacy `addAriaAttributes()`: it writes
-`aria-checked` and `aria-disabled`, sets `tabindex="0"` when enabled, and removes
-`tabindex` + calls `blur()` when disabled. It runs from `handleValue()`, from
-`connectedCallback`, and from `attributeChangedCallback` for `disabled` and
-`data-signal-enable` (both observed for this purpose only — neither has a store
-entry).
+**ARIA.** `handleValue()` writes `aria-checked` alongside the `checked`
+reflection, since `role="switch"` is invalid without its state. Unlike legacy
+`addAriaAttributes()`, the component does **not** manage `tabindex`,
+`aria-disabled`, or call `blur()`. `ch5-button` sets no ARIA at all because its
+inner native `<button>` supplies focus and keyboard behaviour for free; the
+toggle has no native inner control, so it is deliberately not focusable.
 
 ### 6.6 Value sync (the 1500 ms spring-back)
 
@@ -418,8 +419,7 @@ Consequences, all matching legacy:
                   size="x-small|small|regular|large|x-large"?
                   checked?
                   aria-checked="true|false"
-                  role="switch"
-                  tabindex="0">
+                  role="switch">
   <span class="ch5-light-toggle__label"></span>        <!-- lazy -->
   <span class="ch5-light-toggle__handle">
     <i    class="ch5-light-toggle__off-icon"></i>      <!-- lazy -->
