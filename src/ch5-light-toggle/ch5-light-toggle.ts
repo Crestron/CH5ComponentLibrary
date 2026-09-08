@@ -1,4 +1,5 @@
 import { Ch5LightBaseClass } from "../ch5-light-base/ch5-light-base-class";
+import { Ch5LightInputBaseClass } from "../ch5-light-base/ch5-light-input-base-class";
 import { ICh5LightPropertySettings } from "../ch5-light-base/ch5-light-properties";
 import { Ch5LightSignal, TCh5LightSignalType } from "../ch5-light-base/ch5-light-signal";
 import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-registry";
@@ -7,7 +8,7 @@ import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-r
 // hierarchy, signal wiring lifecycle, lazy DOM creation pattern, and the
 // GC/allocation rules this file follows. Update that document alongside any
 // behavior/API change made here.
-export class Ch5LightToggle extends Ch5LightBaseClass {
+export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	//#region Constants
 
@@ -15,9 +16,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public static readonly PRIMARY_CSS_CLASS = 'ch5-light-toggle';
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
-
-	/** Matches Ch5CommonInput._signalValueSyncTimeout, which legacy ch5-toggle inherits. */
-	private static readonly DEFAULT_VALUE_SYNC_TIMEOUT = 1500;
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -31,7 +29,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		{ name: 'iconOn', default: '', type: 'string' },
 		{ name: 'iconOff', default: '', type: 'string' },
 		{ name: 'value', default: false, type: 'boolean' },
-		{ name: 'signalValueSyncTimeout', default: Ch5LightToggle.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
 		{ name: 'receiveStateValue', default: '', type: 'string', contractName: true, direction: 'state', booleanJoin: 1 },
 		{ name: 'receiveStateScriptLabelHtml', default: '', type: 'string', contractName: true, direction: 'state', stringJoin: 1 },
 		{ name: 'sendEventOnClick', default: '', type: 'string', contractName: true, direction: 'event', booleanJoin: 1 }
@@ -89,14 +86,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	private _clickWired = false;
 	private readonly _onClick = () => this.handleClick();
 
-	// --- Dirty / clean value sync -------------------------------------------
-	// Mirrors legacy setDirtyHandler()/valueSync(): a local click marks the value
-	// dirty and, absent a confirming feedback signal, it reverts after the timeout.
-	private _cleanValue = false;
-	private _dirtyValue = false;
-	private _valueSyncTimer: number | null = null;
-	private readonly _onValueSyncTimeout = () => this.valueSync();
-
 	//#endregion
 
 	//#region Getters and Setters
@@ -109,7 +98,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		if (this.receiveStateScriptLabelHtml) {
 			return; // Signal has priority
 		}
-		this._ch5Properties.set<string>('label', val ?? '', this._onLabelChange);
+		this._ch5Properties.set<string>('label', val, this._onLabelChange);
 	}
 	public get label(): string {
 		return this._ch5Properties.get<string>('label');
@@ -189,21 +178,6 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	}
 
 	/**
-	 * Milliseconds a locally-changed `value` stays before reverting to the last
-	 * feedback-confirmed value. Legacy inherits this from Ch5CommonInput.
-	 */
-	public set signalValueSyncTimeout(val: number) {
-		const timeout = Number(val);
-		this._ch5Properties.set<number>(
-			'signalValueSyncTimeout',
-			isNaN(timeout) ? Ch5LightToggle.DEFAULT_VALUE_SYNC_TIMEOUT : timeout
-		);
-	}
-	public get signalValueSyncTimeout(): number {
-		return this._ch5Properties.get<number>('signalValueSyncTimeout');
-	}
-
-	/**
 	 * Name of the boolean signal to publish on user interaction. Legacy sends a
 	 * momentary pulse (true then false), not the resulting toggle state.
 	 */
@@ -229,7 +203,9 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 
 	public static get observedAttributes(): string[] {
 		return [
-			...Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES,
+			// Already includes LIGHT_BASE_OBSERVED_ATTRIBUTES plus feedbackmode /
+			// signalvaluesynctimeout / disabled.
+			...Ch5LightInputBaseClass.LIGHT_INPUT_OBSERVED_ATTRIBUTES,
 			...Ch5LightToggle.OBSERVED_ATTRIBUTES
 		];
 	}
@@ -298,16 +274,13 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			case 'receivestatescriptlabelhtml':
 				this.receiveStateScriptLabelHtml = newValue ?? '';
 				break;
-			case 'signalvaluesynctimeout':
-				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
-					? Ch5LightToggle.DEFAULT_VALUE_SYNC_TIMEOUT
-					: Number(newValue);
-				break;
 			case 'sendeventonclick':
 				this.sendEventOnClick = newValue ?? '';
 				break;
 			default:
-				// Delegate base attributes (show / disabled / debug / trace / receivestateenable / receivestateshow / sendeventonshow) to Ch5LightBaseClass.
+				// Delegate base attributes (show / disabled / debug / trace / feedbackmode /
+				// signalvaluesynctimeout / receivestateenable / receivestateshow / sendeventonshow)
+				// to Ch5LightInputBaseClass and Ch5LightBaseClass.
 				super.attributeChangedCallback(attr, oldValue, newValue);
 				break;
 		}
@@ -361,9 +334,9 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 			this._clickWired = true;
 		}
 
-		// Apply base attributes (show / disabled / receivestateenable / receivestateshow / sendeventonshow)
-		// last, once the toggle exists so the overridden disabled handler can reach it.
-		// Idempotent on reconnect.
+		// Apply base attributes (show / disabled / feedbackmode / receivestateenable /
+		// receivestateshow / sendeventonshow) last, once the toggle exists so the overridden
+		// disabled handler can reach it. Also applies the host tabindex. Idempotent on reconnect.
 		super.connectedCallback();
 
 		// (Re)subscribe to receive signals. No-op when none are set; safe on reconnect
@@ -384,14 +357,13 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		this.clearSignalSubscription(this.receiveStateValue);
 		this.clearSignalSubscription(this.receiveStateScriptLabelHtml);
 
-		this.clearValueSyncTimer();
-
 		if (this._clickWired) {
 			this.removeEventListener('click', this._onClick);
 			this._clickWired = false;
 		}
 
-		// Let the base release its own opt-in subscriptions (receiveStateEnable / receiveStateShow).
+		// Let the base release its own opt-in subscriptions (receiveStateEnable / receiveStateShow)
+		// and cancel any pending value-sync revert.
 		super.disconnectedCallback();
 		this.logStop();
 	}
@@ -622,6 +594,7 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		this.log('handleValue(', this.value, ')');
 		const value = this.value;
 		this._dirtyValue = value;
+		this._clean = false;
 
 		if (value) {
 			this.setAttribute('checked', '');
@@ -696,6 +669,8 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		this.log('applySignalValue(', value, ')');
 		this.value = value;
 		this._cleanValue = value;
+		this._dirty = false;
+		this._clean = true;
 		this.clearValueSyncTimer();
 	}
 
@@ -740,6 +715,9 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	 */
 	private handleClick(): void {
 		this.log('handleClick()');
+		if (this.isInputDisabled()) {
+			return;
+		}
 		this.toggleChecked();
 	}
 
@@ -747,10 +725,40 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 	public toggleChecked(): void {
 		this.value = !this.value;
 
-		this.armValueSyncTimer();
-		this.handleSendEventOnClick();
+		if (!this._dirty) {
+			this._dirtyValue = this.value;
+			this.setDirty();
+		} else {
+			this.setClean();
+		}
+
+		// In `submit` mode the change is held locally until a <ch5-form> calls submit().
+		if (this.feedbackMode !== 'submit') {
+			this.armValueSyncTimer();
+			this.handleSendEventOnClick();
+		}
 
 		this.dispatchEvent(new CustomEvent('change', { detail: { value: this.value }, bubbles: true }));
+	}
+
+	/** Legacy submit(): publishes the value held back by feedbackmode="submit". */
+	public submit(): void {
+		if (this.feedbackMode === 'submit' && this._dirtyValue !== this._cleanValue) {
+			this._submitted = true;
+			this.armValueSyncTimer();
+			this.handleSendEventOnClick();
+		}
+	}
+
+	/** Legacy reset(): discards local edits and restores the confirmed value. */
+	public reset(): void {
+		this.setClean();
+		this.value = this._cleanValue as boolean;
+	}
+
+	/** Current toggle state (form contract + dirty/clean event details). */
+	public getValue(): boolean {
+		return this.value;
 	}
 
 	/** Legacy sends a momentary pulse (true then false), not the resulting state. */
@@ -764,28 +772,16 @@ export class Ch5LightToggle extends Ch5LightBaseClass {
 		signals.sendBoolean(signalName, false);
 	}
 
-	/** Legacy setDirtyHandler(): schedules the revert to the confirmed value. */
-	private armValueSyncTimer(): void {
-		this.clearValueSyncTimer();
-		this._valueSyncTimer = window.setTimeout(this._onValueSyncTimeout, this.signalValueSyncTimeout);
-	}
-
 	/**
 	 * Legacy valueSync(): if no feedback confirmed the local change, snap back to
 	 * the last confirmed value.
 	 */
-	private valueSync(): void {
+	protected valueSync(): void {
 		this.log('valueSync()');
-		this._valueSyncTimer = null;
+		this.clearValueSyncTimer();
 		if (this._dirtyValue !== this._cleanValue) {
-			this.value = this._cleanValue;
-		}
-	}
-
-	private clearValueSyncTimer(): void {
-		if (this._valueSyncTimer !== null) {
-			clearTimeout(this._valueSyncTimer);
-			this._valueSyncTimer = null;
+			this.value = this._cleanValue as boolean;
+			this.setClean();
 		}
 	}
 
