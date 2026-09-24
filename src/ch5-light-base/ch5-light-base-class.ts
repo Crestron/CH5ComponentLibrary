@@ -1,12 +1,13 @@
-import { Ch5Uid, Ch5Signal } from "../ch5-core";
+import { Ch5Uid, Ch5Signal, publishEvent, Ch5TranslationUtility, languageChangedSignalName } from "../ch5-core";
 import { Ch5CommonLog } from "../ch5-common/ch5-common-log";
 import { Ch5LightProperties, ICh5LightPropertySettings } from "./ch5-light-properties";
 import { Ch5LightSignal } from "./ch5-light-signal";
 import { Ch5AugmentVarSignalsNames } from "../ch5-common/ch5-augment-var-signals-names";
-import { Ch5SignalElementAttributeRegistryEntries } from "../ch5-common/ch5-signal-attribute-registry";
+import { Ch5SignalAttributeRegistry, Ch5SignalElementAttributeRegistryEntries } from "../ch5-common/ch5-signal-attribute-registry";
+import { TCh5LightShowType } from "./interfaces/t-ch5-light-base";
+import { Ch5Config } from "../ch5-common/ch5-config";
 
-/** How a light component hides itself — mirrors `Ch5BaseClass` noshowtype. */
-export type TCh5LightShowType = 'display' | 'visibility' | 'remove';
+export type { TCh5LightShowType };
 
 /**
  * Lightweight base class for the "light" family of Ch5 components
@@ -88,6 +89,13 @@ export type TCh5LightShowType = 'display' | 'visibility' | 'remove';
  *    value by overriding {@link getDefaultRole}. The base ships a tiny,
  *    dependency-free default (no import of the heavy `Ch5RoleAttributeMapping`),
  *    so the per-instance cost is a single `hasAttribute` check.
+ *
+ * `Ch5Config`-based pre-configured attributes (`setAttributeForComponent` /
+ * `setAttributeForId`) are applied once in {@link initLightBaseAttributes}, mirroring
+ * `Ch5Common`. Gated by `Ch5Config.hasAttributesForElement`, an allocation-free
+ * `hasOwnProperty` check, so the common case (nothing ever configured) costs no
+ * object allocation - only components with an actual pre-configured attribute pay
+ * for `getAttributesForElement`'s lookup/spread.
  *
  * Derived components must:
  *  - merge `LIGHT_BASE_OBSERVED_ATTRIBUTES` into their static `observedAttributes`;
@@ -207,6 +215,28 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		);
 	}
 
+	/**
+	 * Registers the default join-offset / contract-name attribute entries for a
+	 * light-family component so the subpage-reference carrier
+	 * (`Ch5AugmentVarSignalsNames.differentiateTmplElemsAttrs`) will propagate its
+	 * `booleanjoinoffset` / `numericjoinoffset` / `stringjoinoffset` / `contractname`
+	 * onto this element when it appears inside a `<ch5-template>` widget. Mirrors
+	 * `Ch5Common.registerSignalAttributeDefaults` so a light button behaves like the
+	 * heavy `ch5-advanced-button` for offset propagation, WITHOUT pulling in any of
+	 * the `Ch5Common` machinery. Concrete light buttons (e.g. `ch5-button`) call this
+	 * alongside `registerSignalAttributeTypes()`. Scoped to the light-button family:
+	 * it only adds a registry entry for the given element and does not alter the
+	 * shared differentiation utility or any other component.
+	 */
+	public static registerSignalAttributeDefaults(componentName: string): void {
+		Ch5SignalAttributeRegistry.instance.addElementDefaultAttributeEntries(componentName, {
+			contractName: { attributes: ["contractname"], defaultValue: "" },
+			booleanJoin: { attributes: ["booleanjoinoffset"], defaultValue: "0" },
+			numericJoin: { attributes: ["numericjoinoffset"], defaultValue: "0" },
+			stringJoin: { attributes: ["stringjoinoffset"], defaultValue: "0" }
+		});
+	}
+
 	/** Matches `{{indexId}}`-style placeholders, stripped before the integer-signal test in {@link prependContractName}. */
 	private static readonly CONTRACT_MOUSTACHE_RE = /({{[\w-]+}})/g;
 
@@ -291,6 +321,10 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// never allocate a new closure. Drives the same `handleShow()` path as the
 	// static `show` attribute, so `noshowtype` is honoured identically.
 	private readonly _onSignalShowValue = (value: boolean) => this.applyShowSignal(value);
+	// True only after the active receiveStateShow signal has delivered at least
+	// one value. sendEventOnShow is gated by this so static/init show handling
+	// does not publish before a receive-state value exists.
+	private _hasReceiveStateShowValue = false;
 
 	// --- sendEventOnShow signal wiring (opt-in) -------------------------------
 	// The base's only outbound (event) signal. Stateless: the signal NAME lives in
@@ -301,6 +335,12 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// needed - setting the name has no side effect (publishing is driven by show
 	// changes via handleShow), so the setter stores the name with no onChange.
 
+	// Current language for each component
+	public currentLanguage: string | null = '';
+
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	public translatableObjects: any = {} as any;
+
 	//#endregion
 
 	//#region Getters and Setters
@@ -310,7 +350,10 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		// attribute (mirrors `Ch5Common`): while the show signal is driving the host,
 		// direct `show` writes (attribute or programmatic) are ignored so they cannot
 		// fight the signal. Clearing the signal restores the author's `show`.
-		if (this.receiveStateShow) {
+		// Use BOTH the stored property and raw attribute presence so initial
+		// attributeChangedCallback ordering cannot leak static `show` into the
+		// effective state before `receiveStateShow` is synced.
+		if (this.receiveStateShow || this.hasAttribute('receivestateshow')) {
 			return;
 		}
 		this._ch5Properties.set<boolean>('show', value, this._onShowChange);
@@ -324,6 +367,24 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	}
 	public get noshowType(): TCh5LightShowType {
 		return this._ch5Properties.get<TCh5LightShowType>('noshowType');
+	}
+
+	/**
+	 * Static disabled state. Pure CSS attribute owned by the light base.
+	 * Can be overridden by receiveStateEnable via data-signal-enable channel.
+	 * Setter accepts: `true`, `'true'`, `1`, `'1'`, and `''` as true.
+	 * Any other value is normalized to false.
+	 */
+	public set disabled(value: boolean | string | number | null | undefined) {
+		const isDisabled = value === true || value === 'true' || value === 1 || value === '1' || value === '';
+		this.setAttribute('disabled', isDisabled ? 'true' : 'false');
+	}
+	public get disabled(): boolean {
+		const attr = this.getAttribute('disabled');
+		if (attr === null) {
+			return false;
+		}
+		return attr.toLowerCase() === 'true' || attr === '1' || attr === '';
 	}
 
 	/**
@@ -443,6 +504,25 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		// Settings array is a shared STATIC field (see LIGHT_BASE_PROPERTY_SETTINGS) - no
 		// per-instance allocation here.
 		this._ch5Properties = new Ch5LightProperties(Ch5LightBaseClass.LIGHT_BASE_PROPERTY_SETTINGS);
+
+		// Reuses the same lazy helper as the receiveState* signals (keyed by name, so they coexist).
+		(this._baseSignals ??= new Ch5LightSignal()).subscribe<string>(languageChangedSignalName, 'string', (newValue: string) => {
+			if (newValue !== '' && newValue !== this.currentLanguage) {
+				this.currentLanguage = newValue;
+				Object.keys(this.translatableObjects).forEach((propertyToTranslate: string) => {
+					let propertyReference: { [key: string]: string } = this as {};
+
+					if (propertyReference[propertyToTranslate as string] === undefined && propertyReference['attrModel' as string] !== undefined) {
+						propertyReference = propertyReference['attrModel' as string] as {};
+					}
+
+					if (propertyReference[propertyToTranslate.toString()] !== undefined && this.translatableObjects[propertyToTranslate.toString()] !== undefined) {
+						propertyReference[propertyToTranslate.toString()] = this.translatableObjects[propertyToTranslate];
+						this.translateCallback(propertyToTranslate.toString());
+					}
+				})
+			}
+		});
 	}
 
 	/**
@@ -472,7 +552,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		}
 		switch (attr) {
 			case 'show':
-				this.show = Ch5LightBaseClass.toBoolean(newValue, true);
+				this.show = this.coerceBooleanAttribute('show', true);
 				break;
 			case 'noshowtype':
 				this.noshowType = Ch5LightBaseClass.toShowType(newValue);
@@ -522,6 +602,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		if (this._isDetachedFromDom) {
 			return;
 		}
+		this._baseSignals?.unsubscribe(languageChangedSignalName);
 		this.clearReceiveStateEnableSubscription(this.receiveStateEnable);
 		this.clearReceiveStateShowSubscription(this.receiveStateShow);
 	}
@@ -536,6 +617,15 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 */
 	public getCrId(): string {
 		return this._crId;
+	}
+
+	/**
+	 * Publishes the standard native loaded event payload for this component,
+	 * mirroring `Ch5Common.componentLoadedEvent` while keeping light components
+	 * independent from `ch5-common` inheritance.
+	 */
+	protected componentLoadedEvent(elementName: string, idValue: string): void {
+		publishEvent('object', elementName, { loaded: true, id: idValue });
 	}
 
 	/**
@@ -608,6 +698,27 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	}
 
 	/**
+	 * Applies pre-configured attributes (`Ch5Config.setAttributeForComponent` /
+	 * `setAttributeForId`) to the host, same semantics as `Ch5Common`'s version.
+	 * Gated by the allocation-free `hasAttributesForElement` check so the common
+	 * case - nothing ever registered for this tag/id - costs a couple of
+	 * `hasOwnProperty` lookups and nothing else (no object allocations), keeping
+	 * 1000+ instances with no config zero-cost.
+	 */
+	protected applyPreConfiguredAttributes(): void {
+		if (!Ch5Config.hasAttributesForElement(this)) {
+			return;
+		}
+		const preConfiguredAttributes = Ch5Config.getAttributesForElement(this);
+		for (const attrName in preConfiguredAttributes) {
+			if (preConfiguredAttributes.hasOwnProperty(attrName)) {
+				if (!this.hasAttribute(attrName)) {
+					this.setAttribute(attrName, preConfiguredAttributes[attrName]);
+				}
+			}
+		}
+	}
+	/**
 	 * The default ARIA `role` for this component, or `null` when it has none.
 	 *
 	 * Overridden by concrete light components (e.g. `Ch5Button` returns
@@ -647,6 +758,78 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		return Ch5LightBaseClass.EMPTY_PROPERTY_SETTINGS;
 	}
 
+	public _t(valueToTranslate: string) {
+		let translatedValue = valueToTranslate;
+		const translationUtility = Ch5TranslationUtility.getInstance();
+		const identifiedValues = translationUtility.valuesToTranslation(valueToTranslate);
+
+		if (identifiedValues && identifiedValues.length > 0) {
+			identifiedValues.forEach(identifier => {
+				const isTranslatable = translationUtility.isTranslationIdentifier(identifier);
+				if (isTranslatable) {
+					const characters = translationUtility.stripDownTranslationCharacters(identifier);
+					const existTranslation = translationUtility.getTranslator().exists(characters);
+
+					if (existTranslation) {
+						const identifierTranslated = translationUtility.getTranslator().t(characters);
+						translatedValue = translatedValue.replace(identifier, identifierTranslated);
+					}
+				}
+			});
+		}
+		return translatedValue;
+	}
+
+	public _getTranslatedValue(valueToSave: string, valueToTranslate: string) {
+		const translationUtility = Ch5TranslationUtility.getInstance();
+
+		let translationKey = valueToTranslate;;
+		let _value = valueToTranslate;
+		let savedValue = this.translatableObjects[valueToSave];
+
+		if (savedValue === valueToTranslate) {
+			translationKey = savedValue;
+		}
+
+		const isTranslatableValue = translationUtility.isTranslationIdentifier(translationKey);
+
+		if (!isTranslatableValue) {
+			return valueToTranslate;
+		}
+
+		if (typeof savedValue === 'undefined') {
+			savedValue = valueToTranslate;
+			_value = this._t(valueToTranslate);
+		} else {
+			const isTranslatableLabel = translationUtility.isTranslationIdentifier(savedValue);
+			if (!isTranslatableLabel) {
+				if (savedValue !== valueToTranslate) {
+					savedValue = valueToTranslate;
+				}
+				_value = this._t(valueToTranslate);
+			} else {
+				if (this._t(savedValue) !== valueToTranslate && translationUtility.hasMultipleIdentifiers(savedValue)) {
+					savedValue = valueToTranslate;
+				}
+				_value = this._t(savedValue);
+			}
+		}
+		this.translatableObjects[valueToSave] = savedValue;
+
+		return _value;
+	}
+
+	/**
+	 * Used after the language is changed when special actions has to be done
+	 * For example when translating you have to parse the component children or some other actions
+	 * @param {string} section
+	 * @return {void}
+	 */
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	protected translateCallback(section: string): void {
+		// if custom actions has to be done on translation
+	}
+
 	/**
 	 * Applies the opt-in `contractname` contract like `ch5-advanced-button`, but without
 	 * the global registry or DOM rewrites: each property flagged `contractName: true`
@@ -679,12 +862,12 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		const booleanOffset = this._ch5Properties.get<number>('booleanJoinOffset');
 		const numericOffset = this._ch5Properties.get<number>('numericJoinOffset');
 		const stringOffset = this._ch5Properties.get<number>('stringJoinOffset');
-		
+
 		// Zero-cost exit when no offsets and no contract - most buttons never use this
 		if (!contractName && !booleanOffset && !numericOffset && !stringOffset) {
 			return;
 		}
-		
+
 		// Call the shared utility to increment join numbers and prefix contract names in template children
 		Ch5AugmentVarSignalsNames.differentiateTmplElemsAttrs(
 			this,
@@ -823,10 +1006,14 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	private handleReceiveStateShow(oldSignalName: string): void {
 		this.clearReceiveStateShowSubscription(oldSignalName);
 		if (this.receiveStateShow) {
+			this._hasReceiveStateShowValue = false;
 			this.subscribeReceiveStateShow();
 		} else {
+			this._hasReceiveStateShowValue = false;
 			// Signal removed: restore the author's static `show` attribute (default true).
-			const show = this.hasAttribute('show') ? Ch5LightBaseClass.toBoolean(this.getAttribute('show'), true) : true;
+			const show = this.hasAttribute('show')
+				? Ch5LightBaseClass.normalizeBooleanValue(this.getAttribute('show'), true, true)
+				: true;
 			this._ch5Properties.setValue<boolean>('show', show);
 			this.handleShow();
 		}
@@ -849,6 +1036,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 * is left untouched (and thus restorable when the signal is removed).
 	 */
 	protected applyShowSignal(shown: boolean): void {
+		this._hasReceiveStateShowValue = true;
 		this._ch5Properties.setValue<boolean>('show', shown);
 		this.handleShow();
 	}
@@ -865,10 +1053,13 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 * Idempotent and safe to call on every (re)connect.
 	 */
 	protected initLightBaseAttributes(): void {
+		this.applyPreConfiguredAttributes();
 		if (!this.hasAttribute('receivestateshow')) {
-            const show = this.hasAttribute('show') ? Ch5LightBaseClass.toBoolean(this.getAttribute('show'), true) : true;
-            this._ch5Properties.setValue<boolean>('show', show);
-        }
+			const show = this.hasAttribute('show')
+				? Ch5LightBaseClass.normalizeBooleanValue(this.getAttribute('show'), true, true)
+				: true;
+			this._ch5Properties.setValue<boolean>('show', show);
+		}
 		const noshowType = this.hasAttribute('noshowtype')
 			? Ch5LightBaseClass.toShowType(this.getAttribute('noshowtype'))
 			: Ch5LightBaseClass.NO_SHOW_TYPES[0];
@@ -938,7 +1129,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 */
 	protected sendShowSignal(value: boolean): void {
 		const signalName = this.sendEventOnShow;
-		if (!signalName) {
+		if (!signalName || !this.receiveStateShow || !this._hasReceiveStateShowValue) {
 			return;
 		}
 		(this._baseSignals ??= new Ch5LightSignal()).sendBoolean(signalName, value);
@@ -990,21 +1181,37 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	//#region Helpers
 
 	/**
-	 * Coerces an attribute value to boolean without pulling in lodash.
-	 * An empty attribute (e.g. `disabled`) resolves to `valueOnEmpty`.
+	 * Coerces a boolean-like value to a canonical boolean without pulling in lodash.
+	 *
+	 * `valueOnEmpty` controls the legacy HTML-attribute semantics: a bare attribute
+	 * (presence without a value) means `true`, while a plain JS property value that is
+	 * empty or invalid falls back to `defaultValue`.
 	 */
-	protected static toBoolean(value: string | boolean | null | undefined, valueOnEmpty = true): boolean {
+	protected static normalizeBooleanValue(value: string | boolean | null | undefined, defaultValue: boolean, valueOnEmpty = defaultValue): boolean {
 		if (value === null || value === undefined) {
-			return false;
+			return defaultValue;
 		}
 		if (typeof value === 'boolean') {
 			return value;
 		}
-		const normalized = value.toLowerCase().trim();
+		const normalized = String(value).trim().toLowerCase();
 		if (normalized === '') {
 			return valueOnEmpty;
 		}
-		return normalized === 'true' || normalized === 'yes' || normalized === '1';
+		if (normalized === 'true' || normalized === 'yes' || normalized === '1' || normalized === 'on') {
+			return true;
+		}
+		if (normalized === 'false' || normalized === 'no' || normalized === '0' || normalized === 'off') {
+			return false;
+		}
+		return defaultValue;
+	}
+	/**
+	 * Coerces an attribute value to boolean without pulling in lodash.
+	 * An empty attribute (e.g. `disabled`) resolves to `valueOnEmpty`.
+	 */
+	protected static toBoolean(value: string | boolean | null | undefined, valueOnEmpty = true): boolean {
+		return Ch5LightBaseClass.normalizeBooleanValue(value, false, valueOnEmpty);
 	}
 	/**
 	 * Reads a boolean attribute, resolves it to a clean boolean, then reflects the
@@ -1032,17 +1239,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			return defaultValue;
 		}
 		const rawValue = this.getAttribute(attributeName);
-		const normalized = (rawValue ?? '').toLowerCase().trim();
-		let resolved: boolean;
-		if (normalized === '' || normalized === 'true' || normalized === '1') {
-			// Bare attribute (empty) presence means "on"; 'true' / '1' are on.
-			resolved = true;
-		} else if (normalized === 'false' || normalized === '0') {
-			resolved = false;
-		} else {
-			// Invalid value -> fall back to the attribute's DEFAULT (mirrors ch5-advanced-button).
-			resolved = defaultValue;
-		}
+		const resolved = Ch5LightBaseClass.normalizeBooleanValue(rawValue ?? '', defaultValue, true);
 		// Reflect onto the DOM when the author's value isn't already canonical, so an
 		// invalid or shorthand value ("kjgkjg", "1", "TRUE") is normalized in the DOM.
 		if (rawValue !== 'true' && rawValue !== 'false' && rawValue !== '') {
