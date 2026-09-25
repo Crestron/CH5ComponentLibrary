@@ -98,7 +98,11 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		if (this.receiveStateScriptLabelHtml) {
 			return; // Signal has priority
 		}
-		this._ch5Properties.set<string>('label', val, this._onLabelChange);
+		let normalizedValue = val ?? '';
+		if (normalizedValue) {
+			normalizedValue = this._getTranslatedValue('label', normalizedValue);
+		}
+		this._ch5Properties.set<string>('label', normalizedValue, this._onLabelChange);
 	}
 	public get label(): string {
 		return this._ch5Properties.get<string>('label');
@@ -108,7 +112,11 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	 * Text displayed inside the toggle when in the ON state (e.g., "ON", "I").
 	 */
 	public set labelOn(val: string) {
-		this._ch5Properties.set<string>('labelOn', val ?? '', this._onLabelOnChange);
+		let labelOnValue = val ?? '';
+		if (labelOnValue) {
+			labelOnValue = this._getTranslatedValue('labelOn', labelOnValue);
+		}
+		this._ch5Properties.set<string>('labelOn', labelOnValue, this._onLabelOnChange);
 	}
 	public get labelOn(): string {
 		return this._ch5Properties.get<string>('labelOn');
@@ -118,7 +126,11 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	 * Text displayed inside the toggle when in the OFF state (e.g., "OFF", "O").
 	 */
 	public set labelOff(val: string) {
-		this._ch5Properties.set<string>('labelOff', val ?? '', this._onLabelOffChange);
+		let labelOffValue = val ?? '';
+		if (labelOffValue) {
+			labelOffValue = this._getTranslatedValue('labelOff', labelOffValue);
+		}
+		this._ch5Properties.set<string>('labelOff', labelOffValue, this._onLabelOffChange);
 	}
 	public get labelOff(): string {
 		return this._ch5Properties.get<string>('labelOff');
