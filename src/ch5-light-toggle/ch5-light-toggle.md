@@ -46,7 +46,7 @@ management:
 | `dirty` / `clean` events + `ondirty` / `onclean` | ✅ | Bubbling `CustomEvent<{ value }>`; inline handlers eval'd, `submit` mode only |
 | `focus` / `blur` | ✅ | Host-level: `Ch5LightInputBaseClass` manages `tabindex` and blurs on disable |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
-| `orientation` (horizontal/vertical) | ❌ | Out of scope |
+| `orientation` (horizontal/vertical) | ✅ | CSS-only host attribute; vertical mode swaps the track axes and knob travel using the selected size's theme dimensions |
 
 ### Dimensional compatibility
 

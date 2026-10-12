@@ -16,6 +16,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	public static readonly PRIMARY_CSS_CLASS = 'ch5-light-toggle';
 	public static readonly HANDLE_SHAPES: readonly string[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly string[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
+	public static readonly ORIENTATIONS: readonly string[] = ['horizontal', 'vertical'];
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -154,6 +155,18 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	}
 	public get iconOff(): string {
 		return this._ch5Properties.get<string>('iconOff');
+	}
+
+	public set orientation(value: string) {
+		this.setAttribute(
+			'orientation',
+			typeof value === 'string' && Ch5LightToggle.ORIENTATIONS.indexOf(value) >= 0
+				? value
+				: Ch5LightToggle.ORIENTATIONS[0]
+		);
+	}
+	public get orientation(): string {
+		return this.getAttribute('orientation') || Ch5LightToggle.ORIENTATIONS[0];
 	}
 
 	/**
