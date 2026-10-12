@@ -174,7 +174,8 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	 * there is no signal-priority guard here — last writer wins.
 	 */
 	public set value(val: boolean) {
-		this._ch5Properties.set<boolean>('value', val, this._onValueChange);
+		const normalizedValue = Ch5LightToggle.normalizeBooleanValue(val, false, false);
+		this._ch5Properties.set<boolean>('value', normalizedValue, this._onValueChange);
 	}
 	public get value(): boolean {
 		return this._ch5Properties.get<boolean>('value');
@@ -288,10 +289,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 				this.iconOff = newValue ?? '';
 				break;
 			case 'value':
-				// Legacy declares valueOnAttributeEmpty: false, so a bare `value` is OFF.
-				this.value = newValue !== null && newValue.trim() === ''
-					? false
-					: this.coerceBooleanAttribute('value', false);
+				this.value = newValue as unknown as boolean;
 				break;
 			case 'receivestatevalue':
 				this.receiveStateValue = newValue ?? '';
@@ -812,23 +810,6 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	//#endregion
 
-	//#region Helpers
-
-	/**
-	 * Coerces a boolean attribute from the DOM. Mirrors Ch5LightBaseClass pattern.
-	 */
-	protected coerceBooleanAttribute(attrName: string, defaultValue: boolean): boolean {
-		if (!this.hasAttribute(attrName)) {
-			return defaultValue;
-		}
-		const val = this.getAttribute(attrName);
-		if (val === null || val === 'false') {
-			return false;
-		}
-		return true;
-	}
-
-	//#endregion
 }
 
 // Module side-effects: register the custom element and signal attribute types on script load.
