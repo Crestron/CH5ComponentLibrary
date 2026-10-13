@@ -139,8 +139,8 @@ components.
 | `labeloff` | `labelOff` | `string` | `''` | Text inside toggle when OFF (e.g., "OFF", "O"). **LAZY**: element created only when set. |
 | `iconon` | `iconOn` | `string` (classes) | `''` | Icon class(es) inside toggle when ON (e.g., "fas fa-check"). **LAZY**: element created only when set. |
 | `iconoff` | `iconOff` | `string` (classes) | `''` | Icon class(es) inside toggle when OFF (e.g., "fas fa-times"). **LAZY**: element created only when set. |
-| `handleshape` | *(none — static attribute, CSS-only)* | enum | `circle` | One of `'circle'`, `'rectangle'`. Any unrecognized value falls back to `circle`. **Pure-CSS**: styled via `[handleshape]` selector, no JS. |
-| `size` | *(none — static attribute, CSS-only)* | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. **Pure-CSS**: styled via `[size]` selector, no JS. |
+| `handleshape` | `handleShape` | enum | `circle` | One of `'circle'`, `'rectangle'`. The property setter reflects valid values to the host attribute and falls back to `circle` for invalid inputs. Rendering remains **pure-CSS** via `[handleshape]` selectors; no property-store entry or observed callback is needed. |
+| `size` | `size` | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. The property setter reflects valid values to the host attribute and falls back to `regular` for invalid inputs. Rendering remains **pure-CSS** via `[size]` selectors; no property-store entry or observed callback is needed. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value` property. |
 | `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over the static `label`. |
 | `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Inherited from `Ch5LightInputBaseClass`. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |

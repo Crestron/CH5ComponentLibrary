@@ -157,13 +157,22 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		return this._ch5Properties.get<string>('iconOff');
 	}
 
+	public set handleShape(value: string) {
+		this.setEnumHostAttribute('handleshape', value, Ch5LightToggle.HANDLE_SHAPES, Ch5LightToggle.HANDLE_SHAPES[0]);
+	}
+	public get handleShape(): string {
+		return this.getAttribute('handleshape') || Ch5LightToggle.HANDLE_SHAPES[0];
+	}
+
+	public set size(value: string) {
+		this.setEnumHostAttribute('size', value, Ch5LightToggle.SIZES, 'regular');
+	}
+	public get size(): string {
+		return this.getAttribute('size') || 'regular';
+	}
+
 	public set orientation(value: string) {
-		this.setAttribute(
-			'orientation',
-			typeof value === 'string' && Ch5LightToggle.ORIENTATIONS.indexOf(value) >= 0
-				? value
-				: Ch5LightToggle.ORIENTATIONS[0]
-		);
+		this.setEnumHostAttribute('orientation', value, Ch5LightToggle.ORIENTATIONS, Ch5LightToggle.ORIENTATIONS[0]);
 	}
 	public get orientation(): string {
 		return this.getAttribute('orientation') || Ch5LightToggle.ORIENTATIONS[0];
@@ -394,6 +403,15 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	//#endregion
 
 	//#region Protected/Private Methods
+
+	private setEnumHostAttribute(attributeName: string, value: unknown, validValues: readonly string[], defaultValue: string): void {
+		if (typeof value !== 'string') {
+			this.setAttribute(attributeName, defaultValue);
+			return;
+		}
+
+		this.setAttribute(attributeName, validValues.indexOf(value) >= 0 ? value : defaultValue);
+	}
 
 	private createInternalHtml() {
 		this.log('createInternalHtml()');
