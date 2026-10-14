@@ -133,7 +133,7 @@ components.
 
 | Attribute (lowercase) | Property (camelCase) | Type | Default | Notes |
 |---|---|---|---|---|
-| `value` | `value` | `boolean` | `false` | Toggle state. Reflected to the host as the **`checked`** attribute (presence = ON) plus `aria-checked`. The `value` attribute itself is never written back. A bare `value` (empty string) resolves to `false`, matching legacy's `valueOnAttributeEmpty: false`. Unlike `label`, there is **no** signal-priority guard — legacy declares no `nameForSignal` on `value`, so last writer wins. |
+| `value` | `value` | `boolean` | `false` | Toggle state. Reflected to the host as the **`checked`** attribute (presence = ON) plus `aria-checked`. The `value` attribute itself is never written back. A bare `value` (empty string) resolves to `false`. While `receivestatevalue` is bound, its signal takes priority over static attribute and property writes; clearing the binding restores the current static `value` attribute (or `false` when absent). |
 | `label` | `label` | `string` | `''` | Main label text above/beside toggle. **LAZY**: element created only when set. |
 | `labelon` | `labelOn` | `string` | `''` | Text inside toggle when ON (e.g., "ON", "I"). **LAZY**: element created only when set. |
 | `labeloff` | `labelOff` | `string` | `''` | Text inside toggle when OFF (e.g., "OFF", "O"). **LAZY**: element created only when set. |
@@ -141,8 +141,8 @@ components.
 | `iconoff` | `iconOff` | `string` (classes) | `''` | Icon class(es) inside toggle when OFF (e.g., "fas fa-times"). **LAZY**: element created only when set. |
 | `handleshape` | `handleShape` | enum | `circle` | One of `'circle'`, `'rectangle'`. The property setter reflects valid values to the host attribute and falls back to `circle` for invalid inputs. Rendering remains **pure-CSS** via `[handleshape]` selectors; no property-store entry or observed callback is needed. |
 | `size` | `size` | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. The property setter reflects valid values to the host attribute and falls back to `regular` for invalid inputs. Rendering remains **pure-CSS** via `[size]` selectors; no property-store entry or observed callback is needed. |
-| `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Write-through to `value` property. |
-| `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over the static `label`. |
+| `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Takes priority while bound; clearing it restores the current static `value` attribute. |
+| `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over static `label` while bound; clearing it restores the current static `label` attribute. |
 | `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Inherited from `Ch5LightInputBaseClass`. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
 | `feedbackmode` | `feedbackMode` | `'direct'\|'submit'` | `'direct'` | Inherited from `Ch5LightInputBaseClass`. `direct` publishes on every click (today's behavior, unchanged). `submit` holds the change locally — nothing is published and no timer is armed — until an enclosing `<ch5-form>` calls `submit()`. Invalid values fall back to `direct`. Never reflected to the DOM. |
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
@@ -369,8 +369,9 @@ Key lifecycle guarantees:
 `applySignalValue(value)` is the `onValue` callback passed to `subscribeSignal`.
 It mirrors legacy's `receiveStateValue` feedback path:
 
-- `_ch5Properties.setValue('value', value)` — bypasses the setter's
-  signal-priority guard.
+- `_ch5Properties.set<boolean>('value', value, this._onValueChange)` — updates
+  the store directly, bypassing the public setter's static-write guard while
+  still running `handleValue()`.
 - `_cleanValue = value` — the signal is authoritative, so this becomes the
   confirmed value.
 - `clearValueSyncTimer()` — feedback arrived, so any pending revert is cancelled.
@@ -379,9 +380,10 @@ It mirrors legacy's `receiveStateValue` feedback path:
 **Label priority.** `applySignalScriptLabelHtml(value)` writes into the **same**
 `label` slot rather than a separate element, matching legacy's
 `setForSignalResponse("label", ...)`. The `label` setter returns early while a
-`receivestatescriptlabelhtml` name is set, so the signal always wins. Both paths
-render through `innerHTML` (legacy `handleLabel()` does the same), after passing
-through `decodeInnerHTMLForAttribute()`.
+`receivestatescriptlabelhtml` name is set, so the signal always wins. When the
+signal binding is cleared, the current static `label` attribute is reapplied.
+Both paths render through `innerHTML` (legacy `handleLabel()` does the same),
+after passing through `decodeInnerHTMLForAttribute()`.
 
 ### 6.5 The send signal — `sendEventOnClick`
 

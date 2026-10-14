@@ -178,11 +178,11 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		return this.getAttribute('orientation') || Ch5LightToggle.ORIENTATIONS[0];
 	}
 
-	/**
-	 * Toggle state. Legacy declares no `nameForSignal` on `value`, so unlike `label`
-	 * there is no signal-priority guard here — last writer wins.
-	 */
+	/** Toggle state. A bound receiveStateValue signal takes priority over static writes. */
 	public set value(val: boolean) {
+		if (this.receiveStateValue) {
+			return;
+		}
 		const normalizedValue = Ch5LightToggle.normalizeBooleanValue(val, false, false);
 		this._ch5Properties.set<boolean>('value', normalizedValue, this._onValueChange);
 	}
@@ -689,6 +689,8 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		const signalName = this.receiveStateValue;
 		if (signalName && this.isConnected) {
 			this.subscribeReceiveStateValue();
+		} else if (!signalName) {
+			this.applySignalValue(Ch5LightToggle.normalizeBooleanValue(this.getAttribute('value'), false, false));
 		}
 	}
 
@@ -708,7 +710,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	 */
 	private applySignalValue(value: boolean): void {
 		this.log('applySignalValue(', value, ')');
-		this.value = value;
+		this._ch5Properties.set<boolean>('value', value, this._onValueChange);
 		this._cleanValue = value;
 		this._dirty = false;
 		this._clean = true;
@@ -726,6 +728,8 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		const signalName = this.receiveStateScriptLabelHtml;
 		if (signalName && this.isConnected) {
 			this.subscribeReceiveStateScriptLabelHtml();
+		} else if (!signalName) {
+			this.label = this.getAttribute('label') ?? '';
 		}
 	}
 
