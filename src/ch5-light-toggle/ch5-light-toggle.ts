@@ -24,6 +24,10 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	 * Safe to share: `add()` only reads each entry, never retains it.
 	 */
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
+		Ch5LightBaseClass.COMMON_PROPERTIES.customClass,
+		Ch5LightBaseClass.COMMON_PROPERTIES.customStyle,
+		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomClass,
+		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomStyle,
 		{ name: 'label', default: '', type: 'string' },
 		{ name: 'labelOn', default: '', type: 'string' },
 		{ name: 'labelOff', default: '', type: 'string' },

@@ -46,6 +46,7 @@ management:
 | `dirty` / `clean` events + `ondirty` / `onclean` | ✅ | Bubbling `CustomEvent<{ value }>`; inline handlers eval'd, `submit` mode only |
 | `focus` / `blur` | ✅ | Host-level: `Ch5LightInputBaseClass` manages `tabindex` and blurs on disable |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
+| `customClass` / `customStyle` | ✅ | Applied to the host; `receiveStateCustomClass` / `receiveStateCustomStyle` signals override the static values while bound |
 | `orientation` (horizontal/vertical) | ✅ | CSS-only host attribute; vertical mode swaps the track axes and knob travel using the selected size's theme dimensions |
 
 ### Dimensional compatibility
@@ -143,6 +144,10 @@ components.
 | `size` | `size` | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. The property setter reflects valid values to the host attribute and falls back to `regular` for invalid inputs. Rendering remains **pure-CSS** via `[size]` selectors; no property-store entry or observed callback is needed. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Takes priority while bound; clearing it restores the current static `value` attribute. |
 | `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over static `label` while bound; clearing it restores the current static `label` attribute. |
+| `customclass` | `customClass` | `string` | `''` | Additional host class names. Replaced when changed; classes are removed when the value is cleared. |
+| `customstyle` | `customStyle` | `string` | `''` | Inline CSS text applied to the host's `style.cssText`. |
+| `receivestatecustomclass` | `receiveStateCustomClass` | `string` (signal name) | `''` | String signal that overrides `customClass` while bound; removing the binding restores the static `customclass` attribute. |
+| `receivestatecustomstyle` | `receiveStateCustomStyle` | `string` (signal name) | `''` | String signal that overrides `customStyle` while bound; removing the binding restores the static `customstyle` attribute. |
 | `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Inherited from `Ch5LightInputBaseClass`. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
 | `feedbackmode` | `feedbackMode` | `'direct'\|'submit'` | `'direct'` | Inherited from `Ch5LightInputBaseClass`. `direct` publishes on every click (today's behavior, unchanged). `submit` holds the change locally — nothing is published and no timer is armed — until an enclosing `<ch5-form>` calls `submit()`. Invalid values fall back to `direct`. Never reflected to the DOM. |
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
