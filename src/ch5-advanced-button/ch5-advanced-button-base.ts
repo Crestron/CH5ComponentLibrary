@@ -2861,7 +2861,7 @@ export class Ch5AdvancedButtonBase extends Ch5Common implements ICh5AdvancedButt
 				}
 
 				if (['last', 'bottom'].indexOf(this.iconPosition) >= 0) {
-					if (this._elIcon.parentNode !== (this._elButton as Node)) {
+					if (this._elIcon.parentNode !== (hasCheckbox === true ? this._elSpanForLabelIconImg : this._elButton) as Node) {
 						// if the icon element was not yet added to the button
 						if (hasCheckbox === true) {
 							this._elSpanForLabelIconImg.appendChild(this._elIcon);
