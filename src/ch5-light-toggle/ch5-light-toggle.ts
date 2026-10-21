@@ -41,10 +41,10 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	/**
 	 * Auto-generated from PROPERTY_SETTINGS to eliminate redundancy (DRY principle).
-	 * Converts each camelCase property name to lowercase kebab-case.
+	 * Converts each camelCase property name to its lowercase attribute name.
 	 */
 	private static readonly OBSERVED_ATTRIBUTES = Ch5LightToggle.PROPERTY_SETTINGS.map(
-		setting => setting.name.replace(/([A-Z])/g, match => match.toLowerCase()).toLowerCase()
+		setting => setting.name.toLowerCase()
 	);
 
 	//#endregion
@@ -54,7 +54,6 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	private _isInitialized = false;
 
 	// Core DOM structure (always created)
-	private _elContainer: HTMLElement = this;
 	private _elHandle: HTMLSpanElement | null = null;
 
 	// Optional DOM elements (created lazily when content is set)
@@ -63,7 +62,6 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	private _elLabelOff: HTMLSpanElement | null = null;
 	private _elIconOn: HTMLElement | null = null;
 	private _elLabelOn: HTMLSpanElement | null = null;
-	private _elKnob: HTMLAnchorElement | null = null;
 
 	// Cached onChange callbacks, allocated ONCE per instance. Do NOT inline these
 	// as `() => this.handleX()` at the `set()` call sites: an inline arrow would
@@ -361,7 +359,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 		// Reattach the kept subtree only if it detached (survives reconnect cycles).
 		if (this._elHandle && this._elHandle.parentNode !== this) {
-			this._elContainer.appendChild(this._elHandle);
+			this.appendChild(this._elHandle);
 		}
 
 		// Legacy binds a plain click listener on the host in attachEventListeners().
@@ -424,28 +422,25 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		// clearComponentContent() detached the old children, so null the cached refs
 		// to force the handlers to recreate them.
 		this._elLabel = null;
-		this._elHandle = null;
 		this._elIconOff = null;
 		this._elLabelOff = null;
 		this._elIconOn = null;
 		this._elLabelOn = null;
-		this._elKnob = null;
 
-		this._elContainer = this;
-		this._elContainer.classList.add(Ch5LightToggle.PRIMARY_CSS_CLASS);
+		this.classList.add(Ch5LightToggle.PRIMARY_CSS_CLASS);
 
 		// Create the handle (always present - contains the sliding knob and on/off content)
 		this._elHandle = document.createElement('span');
 		this._elHandle.classList.add(`${Ch5LightToggle.PRIMARY_CSS_CLASS}__handle`);
 
 		// Create the knob (the sliding part - always present)
-		this._elKnob = document.createElement('a');
-		this._elKnob.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__knob`;
+		const knob = document.createElement('a');
+		knob.className = `${Ch5LightToggle.PRIMARY_CSS_CLASS}__knob`;
 
 		// Append knob to handle (always)
-		this._elHandle.appendChild(this._elKnob);
+		this._elHandle.appendChild(knob);
 
-		this._elContainer.appendChild(this._elHandle);
+		this.appendChild(this._elHandle);
 	}
 
 	/**

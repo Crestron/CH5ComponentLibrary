@@ -295,24 +295,12 @@ of the handle — there is no per-state wrapper element.
 
 ### Handle child ordering
 
-The handle's children keep a fixed order — icon-off, label-off, icon-on,
-label-on, knob — even though any of the first four may be absent. Because a
-handler cannot know which siblings exist, each insertion resolves its reference
-node through `nextHandleSibling(slot)`, which returns the first present element
-after `slot` and falls back to the always-present knob:
-
-```ts
-private nextHandleSibling(slot: number): HTMLElement {
-    if (slot < Ch5LightToggle.SLOT_LABEL_OFF && this._elLabelOff) { return this._elLabelOff; }
-    if (slot < Ch5LightToggle.SLOT_ICON_ON && this._elIconOn) { return this._elIconOn; }
-    if (slot < Ch5LightToggle.SLOT_LABEL_ON && this._elLabelOn) { return this._elLabelOn; }
-    return this._elKnob as HTMLElement;
-}
-```
-
-The checks are inlined rather than driven by an array so the helper allocates
-nothing. Which pair is visible is decided purely in CSS from the `value` state,
-so removing an element never needs a wrapper cleanup pass.
+Label and icon handlers append their elements when content is provided. CSS
+`order` controls their visual sequence; there is no DOM-ordering helper. The
+always-present knob is positioned absolutely and is outside the flex flow.
+It is created using a local variable in `createInternalHtml()`, without a
+persistent instance field. Which pair is visible is decided by the `checked`
+state in CSS.
 
 ### Performance impact
 
@@ -531,8 +519,10 @@ is not `submit`. Existing markup behaves identically.
 `_elLabel`, `_elIconOn`, `_elIconOff`, `_elLabelOn`, `_elLabelOff` are created
 **lazily** (only when their attribute actually has content) and **cached** as
 instance fields, then reused on subsequent updates — never destroyed and
-recreated on every attribute change. `_elHandle` and `_elKnob` are always
-present. `createInternalHtml()` itself only runs **once**, guarded by
+recreated on every attribute change. The handle and knob DOM elements are always
+present, but only `_elHandle` needs a cached reference. The component host is
+used directly instead of storing an `_elContainer` alias.
+`createInternalHtml()` itself only runs **once**, guarded by
 `_isInitialized`, on the very first `connectedCallback`.
 
 ### 7.3 Disconnect/reconnect durability
