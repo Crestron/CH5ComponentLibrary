@@ -130,7 +130,7 @@ export class Ch5Animation extends Ch5Common implements ICh5AnimationAttributes {
 
   public set animationStyle(value: TCh5AnimationStyle) {
     this._ch5Properties.set<TCh5AnimationStyle>("animationStyle", value, () => {
-      this.handleAnimationStyle(value);
+      this.handleAnimationStyle();
     });
   }
   public get animationStyle(): TCh5AnimationStyle {
@@ -160,7 +160,7 @@ export class Ch5Animation extends Ch5Common implements ICh5AnimationAttributes {
   public set receiveStateAnimationStyle(value: string) {
     this._ch5Properties.set("receiveStateAnimationStyle", value, null, (newValue: TCh5AnimationStyle) => {
       this._ch5Properties.setForSignalResponse<TCh5AnimationStyle>("animationStyle", newValue, () => {
-        this.handleAnimationStyle(newValue);
+        this.handleAnimationStyle();
       });
     });
   }
@@ -322,11 +322,11 @@ export class Ch5Animation extends Ch5Common implements ICh5AnimationAttributes {
     this._iconContainer.classList.add(Ch5Animation.ELEMENT_NAME + Ch5Animation.COMPONENT_DATA.SIZE.classListPrefix + this.size);
   }
 
-  private handleAnimationStyle(value: TCh5AnimationStyle) {
+  private handleAnimationStyle() {
     Ch5Animation.ANIMATION_STYLES_CLASS.forEach((clsName) => {
       this._iconContainer.classList.remove(clsName);
     });
-    this._iconContainer.classList.add(value === 'spinner' ? Ch5Animation.ANIMATION_STYLES_CLASS[1] : value === 'ring' ? Ch5Animation.ANIMATION_STYLES_CLASS[0] : value === 'roller' ? Ch5Animation.ANIMATION_STYLES_CLASS[2] : Ch5Animation.ANIMATION_STYLES_CLASS[0]);
+    this._iconContainer.classList.add(this.animationStyle === 'spinner' ? Ch5Animation.ANIMATION_STYLES_CLASS[1] : this.animationStyle === 'ring' ? Ch5Animation.ANIMATION_STYLES_CLASS[0] : this.animationStyle === 'roller' ? Ch5Animation.ANIMATION_STYLES_CLASS[2] : Ch5Animation.ANIMATION_STYLES_CLASS[0]);
   }
 
   private updateCssClass() {
