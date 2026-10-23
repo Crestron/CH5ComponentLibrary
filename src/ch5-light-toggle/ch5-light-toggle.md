@@ -157,9 +157,23 @@ components.
 | `ondirty` / `onclean` | *(none)* | inline handler | — | Read live off the host and `eval`'d when the matching event fires — never observed, no store entry, zero idle cost. Mirrors the native `onclick` convention and `Ch5LightPressable`'s `onpress` / `onrelease`. |
 | `receivestateenable` | `receiveStateEnable` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshow` | `receiveStateShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
+| `receivestateshowpulse` | `receiveStateShowPulse` | `string` (signal name) | `''` | Sets `show="true"` on a false-to-true edge. Accepts plain booleans and `repeatdigital` values, matching `Ch5Common`. |
+| `receivestatehidepulse` | `receiveStateHidePulse` | `string` (signal name) | `''` | Sets `show="false"` on a plain boolean false-to-true edge, matching `Ch5Common`. |
 | `sendeventonshow` | `sendEventOnShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `debug` | `debug` | `boolean` | `false` | Inherited from `Ch5LightBaseClass` |
 | `trace` | `trace` | `boolean` | `false` | Inherited from `Ch5LightBaseClass` |
+
+Pulse handling lives in `Ch5LightBaseClass`; the toggle opts in through its own
+`PROPERTY_SETTINGS`. Both pulse attributes carry boolean state-join and contract
+metadata. Falling edges and repeated high values do not change visibility.
+Pulses use the existing `show` handling, including all `noshowtype` modes and
+`receiveStateShow` priority. Each pulse uses its own lazy `Ch5LightSignal` instance,
+separate from the existing base signals. Its `subscribeBooleanPulse` method checks
+the core signal's `prevValue`. Separate helpers keep bindings independent even
+when they share a join, using the original name-only cleanup API. At most two
+additional helpers are allocated, only when pulses are bound. The base holds no
+core signal references or subscription keys. External removal releases both subscriptions; hiding via
+`noshowtype="remove"` retains them so a later show pulse can reattach the toggle.
 
 ### Static constants
 
@@ -175,7 +189,8 @@ components.
   (which already contains `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES` plus
   `feedbackmode`, `signalvaluesynctimeout` and `disabled`) with this component's own
   `OBSERVED_ATTRIBUTES` (`label`, `labelon`, `labeloff`, `iconon`, `iconoff`, `value`,
-  `receivestatevalue`, `receivestatescriptlabelhtml`, `sendeventonclick`).
+  `receivestatevalue`, `receivestatescriptlabelhtml`, `sendeventonclick`,
+  `receivestateshowpulse`, `receivestatehidepulse`, and the custom-class/style attributes).
 
 ### Instance methods
 

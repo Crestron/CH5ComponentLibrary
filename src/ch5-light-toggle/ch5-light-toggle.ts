@@ -28,6 +28,8 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		Ch5LightBaseClass.COMMON_PROPERTIES.customStyle,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomClass,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomStyle,
+		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateShowPulse,
+		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateHidePulse,
 		{ name: 'label', default: '', type: 'string' },
 		{ name: 'labelOn', default: '', type: 'string' },
 		{ name: 'labelOff', default: '', type: 'string' },

@@ -141,6 +141,8 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		receiveStateCustomStyle: { name: 'receiveStateCustomStyle', default: '', type: 'string', contractName: true, direction: 'state' as const, stringJoin: 1 },
 		receiveStateEnable: { name: 'receiveStateEnable', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		receiveStateShow: { name: 'receiveStateShow', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
+		receiveStateShowPulse: { name: 'receiveStateShowPulse', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
+		receiveStateHidePulse: { name: 'receiveStateHidePulse', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		sendEventOnShow: { name: 'sendEventOnShow', default: '', type: 'string', contractName: true, direction: 'event' as const, booleanJoin: 1 },
 		contractName: { name: 'contractName', default: '', type: 'string', contractName: true },
 		booleanJoinOffset: { name: 'booleanJoinOffset', default: 0, type: 'number', booleanJoin: 1 },
@@ -343,6 +345,13 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// does not publish before a receive-state value exists.
 	private _hasReceiveStateShowValue = false;
 
+	private _showPulseSignals: Ch5LightSignal | null = null;
+	private _hidePulseSignals: Ch5LightSignal | null = null;
+	private readonly _onReceiveStateShowPulseChange = (oldSignalName: string) => this.handleReceiveStateShowPulse(oldSignalName);
+	private readonly _onReceiveStateHidePulseChange = (oldSignalName: string) => this.handleReceiveStateHidePulse(oldSignalName);
+	private readonly _onSignalShowPulseValue = () => this.setAttribute('show', 'true');
+	private readonly _onSignalHidePulseValue = () => this.setAttribute('show', 'false');
+
 	// --- sendEventOnShow signal wiring (opt-in) -------------------------------
 	// The base's only outbound (event) signal. Stateless: the signal NAME lives in
 	// the `_ch5Properties` store and publishing goes through `sendBoolean` on the
@@ -490,6 +499,36 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	}
 
 	/**
+	 * Opt-in signal name: a rising edge writes show="true", accepting plain boolean
+	 * and repeatdigital values. Components must select this COMMON_PROPERTIES entry.
+	 * Writes go through the show attribute, so a bound receiveStateShow keeps priority.
+	 */
+	public set receiveStateShowPulse(value: string) {
+		if (!this._ch5Properties.has('receiveStateShowPulse')) {
+			return;
+		}
+		this._ch5Properties.set<string>('receiveStateShowPulse', value ?? '', this._onReceiveStateShowPulseChange);
+	}
+	public get receiveStateShowPulse(): string {
+		return this._ch5Properties.get<string>('receiveStateShowPulse');
+	}
+
+	/**
+	 * Opt-in signal name: a plain boolean rising edge writes show="false".
+	 * Unlike show pulses, repeatdigital objects are ignored, matching Ch5Common.
+	 * A bound receiveStateShow still controls the effective visibility.
+	 */
+	public set receiveStateHidePulse(value: string) {
+		if (!this._ch5Properties.has('receiveStateHidePulse')) {
+			return;
+		}
+		this._ch5Properties.set<string>('receiveStateHidePulse', value ?? '', this._onReceiveStateHidePulseChange);
+	}
+	public get receiveStateHidePulse(): string {
+		return this._ch5Properties.get<string>('receiveStateHidePulse');
+	}
+
+	/**
 	 * Name of a Crestron **boolean** signal that the host PUBLISHES its show state
 	 * to (`true` when shown, `false` when hidden), mirroring
 	 * `Ch5Common.sendEventOnShow`. It is the outbound counterpart of
@@ -602,6 +641,8 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		this.subscribeReceiveStateCustomStyle();
 		this.subscribeReceiveStateEnable();
 		this.subscribeReceiveStateShow();
+		this.subscribeReceiveStateShowPulse();
+		this.subscribeReceiveStateHidePulse();
 		(this._baseSignals ??= new Ch5LightSignal()).subscribe<string>(languageChangedSignalName, 'string', this._onLanguageChanged);
 	}
 
@@ -639,6 +680,12 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 				break;
 			case 'receivestateshow':
 				this.receiveStateShow = newValue ?? '';
+				break;
+			case 'receivestateshowpulse':
+				this.receiveStateShowPulse = newValue ?? '';
+				break;
+			case 'receivestatehidepulse':
+				this.receiveStateHidePulse = newValue ?? '';
 				break;
 			case 'sendeventonshow':
 				this.sendEventOnShow = newValue ?? '';
@@ -679,6 +726,8 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		this.clearReceiveStateCustomStyleSubscription(this.receiveStateCustomStyle);
 		this.clearReceiveStateEnableSubscription(this.receiveStateEnable);
 		this.clearReceiveStateShowSubscription(this.receiveStateShow);
+		this.clearReceiveStateShowPulseSubscription(this.receiveStateShowPulse);
+		this.clearReceiveStateHidePulseSubscription(this.receiveStateHidePulse);
 	}
 
 	//#endregion
@@ -1197,6 +1246,53 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		this._hasReceiveStateShowValue = true;
 		this._ch5Properties.setValue<boolean>('show', shown);
 		this.handleShow();
+	}
+
+	/**
+	 * Also subscribes while self-detached by noshowtype="remove", allowing initial
+	 * hidden state or rebinding while hidden to receive the pulse that restores the host.
+	 * The helper deduplicates reconnects and enables legacy repeatdigital edge handling.
+	 */
+	private subscribeReceiveStateShowPulse(): void {
+		const name = this.receiveStateShowPulse;
+		if (!name || (!this.isConnected && !this._isDetachedFromDom)) {
+			return;
+		}
+		(this._showPulseSignals ??= new Ch5LightSignal()).subscribeBooleanPulse(name, this._onSignalShowPulseValue, true);
+	}
+
+	/**
+	 * Uses plain boolean edges only. Like show pulses, stays available while
+	 * self-detached, but does not subscribe on an externally disconnected host.
+	 */
+	private subscribeReceiveStateHidePulse(): void {
+		const name = this.receiveStateHidePulse;
+		if (!name || (!this.isConnected && !this._isDetachedFromDom)) {
+			return;
+		}
+		(this._hidePulseSignals ??= new Ch5LightSignal()).subscribeBooleanPulse(name, this._onSignalHidePulseValue);
+	}
+
+	/** The store already holds the new name; release the old binding before subscribing. */
+	private handleReceiveStateShowPulse(oldSignalName: string): void {
+		this.clearReceiveStateShowPulseSubscription(oldSignalName);
+		this.subscribeReceiveStateShowPulse();
+	}
+
+	/** Clearing the name only releases the binding; it does not undo the last hide pulse. */
+	private handleReceiveStateHidePulse(oldSignalName: string): void {
+		this.clearReceiveStateHidePulseSubscription(oldSignalName);
+		this.subscribeReceiveStateHidePulse();
+	}
+
+	/** Releases only this pulse's listener, keeping the helper reusable on reconnect. */
+	private clearReceiveStateShowPulseSubscription(signalName: string): void {
+		this._showPulseSignals?.unsubscribe(signalName);
+	}
+
+	/** The dedicated helper makes name-only cleanup safe even when show uses the same join. */
+	private clearReceiveStateHidePulseSubscription(signalName: string): void {
+		this._hidePulseSignals?.unsubscribe(signalName);
 	}
 
 	/**
