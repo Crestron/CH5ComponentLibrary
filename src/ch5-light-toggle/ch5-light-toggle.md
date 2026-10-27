@@ -39,12 +39,12 @@ management:
 | `receivestatevalue` (signal → value) | ✅ | Boolean signal with write-through |
 | `receivestatescriptlabelhtml` (signal → label) | ✅ | String signal written into the `label` slot as HTML |
 | `sendeventonclick` | ✅ | Momentary pulse (`true` then `false`) on click |
-| `signalvaluesynctimeout` | ✅ | Reverts an unconfirmed local change after the timeout. Via `Ch5LightInputBaseClass` |
+| `signalvaluesynctimeout` | ✅ | Opt-in base setting; toggle owns the revert timer |
 | `change` event | ✅ | `CustomEvent<{ value }>`, bubbling |
-| `feedbackmode="submit"` | ✅ | Via `Ch5LightInputBaseClass` — holds the value until `<ch5-form>` submits |
+| `feedbackmode="submit"` | ✅ | Opt-in base setting — holds the value until `<ch5-form>` submits |
 | `submit()` / `reset()` / `getDirty()` / `getValid()` | ✅ | The duck-typed `<ch5-form>` contract |
-| `dirty` / `clean` events + `ondirty` / `onclean` | ✅ | Bubbling `CustomEvent<{ value }>`; inline handlers eval'd, `submit` mode only |
-| `focus` / `blur` | ✅ | Host-level: `Ch5LightInputBaseClass` manages `tabindex` and blurs on disable |
+| `dirty` / `clean` events | ✅ | Bubbling `CustomEvent<{ value }>`; `submit` mode only. Inline `ondirty` / `onclean` attributes are not supported. |
+| `focus` / `blur` | Native | No automatic `tabindex` or focus management; authors may supply `tabindex`. |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
 | `customClass` / `customStyle` | ✅ | Applied to the host; `receiveStateCustomClass` / `receiveStateCustomStyle` signals override the static values while bound |
 | `orientation` (horizontal/vertical) | ✅ | CSS-only host attribute; vertical mode swaps the track axes and knob travel using the selected size's theme dimensions |
@@ -63,8 +63,7 @@ Default dimensions **match the old `ch5-toggle`** exactly:
 ```mermaid
 graph TD
     HTMLElement --> Ch5LightBaseClass
-    Ch5LightBaseClass --> Ch5LightInputBaseClass
-    Ch5LightInputBaseClass --> Ch5LightToggle
+    Ch5LightBaseClass --> Ch5LightToggle
     Ch5LightProperties -. "owned by (1 instance)" .-> Ch5LightBaseClass
     Ch5LightSignal -. "owned lazily (0..1 instance)" .-> Ch5LightToggle
 ```
@@ -74,18 +73,12 @@ graph TD
   `Ch5Common`). Owns the `Ch5LightProperties` store and handles `show` /
   `noshowtype`, `receivestateenable`, `receivestateshow`, `sendeventonshow`,
   `disabled` (the only attributes common to every light component).
-- **[Ch5LightInputBaseClass](../ch5-light-base/ch5-light-input-base-class.ts)** —
-  the lightweight counterpart of the heavy `Ch5CommonInput`, and the layer any
-  light component extends to participate in `<ch5-form>`. It adds only what a
-  *form input* needs: `feedbackmode`, `signalvaluesynctimeout`, the
-  dirty/clean bookkeeping (`_dirty`, `_clean`, `_submitted`, `_cleanValue`,
-  `_dirtyValue`), the shared value-sync timer (`armValueSyncTimer()` /
-  `clearValueSyncTimer()` → abstract `valueSync()`), the `getDirty()` /
-  `getValid()` / abstract `submit()` / `reset()` / `getValue()` contract, the
-  `dirty` / `clean` events with their inline `ondirty` / `onclean` handlers,
-  and host focusability (`tabindex` management + `blur()` on disable).
-  Components that are not form inputs — `ch5-button` — keep extending
-  `Ch5LightBaseClass` directly and pay none of this cost.
+- **Ch5LightToggle** extends the light base directly. It selects `feedbackMode`,
+  `signalValueSyncTimeout` from
+  `COMMON_PROPERTIES`, just like `customClass`. The base supplies attribute handling,
+  submit-mode notifications. The toggle owns its
+  dirty/clean state, revert timer and form methods. Non-input components do not
+  register these settings or allocate input state, timers or timeout callbacks.
 - **[Ch5LightProperties](../ch5-light-base/ch5-light-properties.ts)** — a
   minimal, dependency-free key/value store with change-detection (`set` only
   invokes its callback when the value actually changed). One instance is
@@ -121,7 +114,6 @@ components.
 | [ch5-light-toggle.ts](ch5-light-toggle.ts) | This component: DOM creation, attribute wiring, signal wiring |
 | [index.ts](index.ts) | Barrel export (`export * from './ch5-light-toggle'`) |
 | [../ch5-light-base/ch5-light-base-class.ts](../ch5-light-base/ch5-light-base-class.ts) | Abstract base: `show` / `noshowtype` / `receivestateenable` / `receivestateshow` / `sendeventonshow`, lifecycle contract |
-| [../ch5-light-base/ch5-light-input-base-class.ts](../ch5-light-base/ch5-light-input-base-class.ts) | Abstract form-input base: `feedbackmode`, `signalvaluesynctimeout`, dirty/clean state + events, value-sync timer, `<ch5-form>` contract, focusability |
 | [../ch5-light-base/ch5-light-properties.ts](../ch5-light-base/ch5-light-properties.ts) | Shared property store (get/set/add, change-detection only) |
 | [../ch5-light-base/ch5-light-signal.ts](../ch5-light-base/ch5-light-signal.ts) | Shared signal subscribe/unsubscribe helper |
 | `_light-toggle.scss` *(theme repo — not in this workspace)* | CSS for track, handle, animations, and `handleshape` variants |
@@ -148,13 +140,12 @@ components.
 | `customstyle` | `customStyle` | `string` | `''` | Inline CSS text applied to the host's `style.cssText`. |
 | `receivestatecustomclass` | `receiveStateCustomClass` | `string` (signal name) | `''` | String signal that overrides `customClass` while bound; removing the binding restores the static `customclass` attribute. |
 | `receivestatecustomstyle` | `receiveStateCustomStyle` | `string` (signal name) | `''` | String signal that overrides `customStyle` while bound; removing the binding restores the static `customstyle` attribute. |
-| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Inherited from `Ch5LightInputBaseClass`. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
-| `feedbackmode` | `feedbackMode` | `'direct'\|'submit'` | `'direct'` | Inherited from `Ch5LightInputBaseClass`. `direct` publishes on every click (today's behavior, unchanged). `submit` holds the change locally — nothing is published and no timer is armed — until an enclosing `<ch5-form>` calls `submit()`. Invalid values fall back to `direct`. Never reflected to the DOM. |
+| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Opt-in `Ch5LightBaseClass` setting. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
+| `feedbackmode` | `feedbackMode` | `'direct'\|'submit'` | `'direct'` | Opt-in `Ch5LightBaseClass` setting. `direct` publishes on every click. `submit` holds the change locally — nothing is published and no timer is armed — until an enclosing `<ch5-form>` calls `submit()`. Invalid values fall back to `direct`. Never reflected to the DOM. |
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
-| `disabled` | *(none)* | boolean | — | Styling is still entirely CSS (`[disabled]:not([disabled="false" i])`), matching `ch5-button`. It **is** observed by `Ch5LightInputBaseClass` for one reason only: to drop `tabindex` and `blur()` the host so a disabled toggle cannot be keyboard-focused. Clicks are additionally guarded in `handleClick()`. |
-| `ondirty` / `onclean` | *(none)* | inline handler | — | Read live off the host and `eval`'d when the matching event fires — never observed, no store entry, zero idle cost. Mirrors the native `onclick` convention and `Ch5LightPressable`'s `onpress` / `onrelease`. |
+| `disabled` | `disabled` | boolean | — | Not observed or stored. Styling remains CSS (`[disabled]:not([disabled="false" i])`); clicks read the current effective disabled state in `handleClick()`. An enable signal takes priority. No `tabindex` or focus management. |
 | `receivestateenable` | `receiveStateEnable` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshow` | `receiveStateShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshowpulse` | `receiveStateShowPulse` | `string` (signal name) | `''` | Sets `show="true"` on a false-to-true edge. Accepts plain booleans and `repeatdigital` values, matching `Ch5Common`. |
@@ -185,9 +176,9 @@ core signal references or subscription keys. External removal releases both subs
 ### Static methods
 
 - `registerCustomElement()` — idempotent `customElements.define(...)` guard.
-- `observedAttributes` — merges `Ch5LightInputBaseClass.LIGHT_INPUT_OBSERVED_ATTRIBUTES`
-  (which already contains `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES` plus
-  `feedbackmode`, `signalvaluesynctimeout` and `disabled`) with this component's own
+- `observedAttributes` — merges `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES`
+  with this component's selected common settings (`feedbackmode`,
+  `signalvaluesynctimeout`) and its own
   `OBSERVED_ATTRIBUTES` (`label`, `labelon`, `labeloff`, `iconon`, `iconoff`, `value`,
   `receivestatevalue`, `receivestatescriptlabelhtml`, `sendeventonclick`,
   `receivestateshowpulse`, `receivestatehidepulse`, and the custom-class/style attributes).
@@ -200,16 +191,16 @@ core signal references or subscription keys. External removal releases both subs
 | `submit()` | `void` | `<ch5-form>` contract. In `submit` mode with a pending change: marks submitted, arms the revert timer and pulses the send signal. No-op otherwise. |
 | `reset()` | `void` | `<ch5-form>` contract. Marks clean and restores the last feedback-confirmed value. |
 | `getValue()` | `boolean` | Current toggle state; also used as the `detail.value` of the `dirty` / `clean` events. |
-| `getDirty()` | `boolean` | `<ch5-form>` contract. Inherited. Always `false` unless `feedbackmode="submit"`. |
-| `getValid()` | `boolean` | `<ch5-form>` contract. Inherited. Always `true` — a toggle has no invalid state. |
+| `getDirty()` | `boolean` | `<ch5-form>` contract. Always `false` unless `feedbackmode="submit"`. |
+| `getValid()` | `boolean` | `<ch5-form>` contract. Always `true` — a toggle has no invalid state. |
 
 ### Events
 
 | Event | Detail | Bubbles | Notes |
 |---|---|---|---|
 | `change` | `{ value: boolean }` | ✅ | Dispatched on each user click, matching legacy `ch5-toggle`. Not fired for signal-driven changes or for the revert. |
-| `dirty` | `{ value: boolean }` | ✅ | `feedbackmode="submit"` only. Fired when the value diverges from the confirmed one. Also runs an inline `ondirty` attribute. |
-| `clean` | `{ value: boolean }` | ✅ | `feedbackmode="submit"` only. Fired on `reset()`, on a confirming feedback signal, and when a second click returns the value to the confirmed one. Also runs an inline `onclean` attribute. |
+| `dirty` | `{ value: boolean }` | ✅ | `feedbackmode="submit"` only. Fired when the value diverges from the confirmed one. Listen using `addEventListener('dirty', handler)`. |
+| `clean` | `{ value: boolean }` | ✅ | `feedbackmode="submit"` only. Fired by `setClean()`, including reset, timeout reversion and a second click returning to the confirmed value. Listen using `addEventListener('clean', handler)`. |
 
 ---
 
@@ -422,21 +413,16 @@ locally and only published when an enclosing `<ch5-form>` calls `submit()`.
 does it. The theme sets `pointer-events: none` for
 `[disabled]:not([disabled="false" i]):not([data-signal-enable])` and for
 `[data-signal-enable="false"]`, so pointer clicks never reach a disabled toggle.
-Because the toggle is now keyboard-focusable, two thin JS guards were added on
-top of the CSS: `Ch5LightInputBaseClass` observes `disabled` (and
-`data-signal-enable`) purely to drop `tabindex` and `blur()` the host, and
-`handleClick()` early-returns via `isInputDisabled()` so a synthetic or
-keyboard-originated activation cannot flip a disabled toggle. This matches heavy
-`ch5-toggle`, which has the same guard.
+`handleClick()` also early-returns via `isInputDisabled()` so a synthetic click
+cannot flip a disabled toggle. This check reads the current attribute and signal
+channel on demand; `disabled` is not observed and has no property-store setting.
 
 **ARIA / focus.** `handleValue()` writes `aria-checked` alongside the `checked`
 reflection, since `role="switch"` is invalid without its state. The toggle has no
 native inner control (`ch5-button` gets focus and keyboard behaviour free from its
-inner `<button>`), so `Ch5LightInputBaseClass` makes the **host** the focus target:
-it sets `tabindex="0"` when enabled, removes it and calls `blur()` when disabled,
-and never touches an author-supplied `tabindex`. Standard `focus` / `blur` events
-therefore fire from the host natively — no listeners, no re-dispatch, nothing
-allocated per instance.
+inner `<button>`). The toggle does not add or remove `tabindex`, call `blur()`,
+or manage keyboard activation. Authors may supply `tabindex`; native focus and
+blur events then work without component listeners or re-dispatch.
 
 No theme change was needed for this. Legacy `ch5-toggle` is focusable in exactly
 the same way and suppresses the ring with `ch5-toggle:focus { outline: none; }`;
@@ -452,9 +438,8 @@ is). `setDirtyHandler()` schedules `valueSync()` after
 `signalValueSyncTimeout` ms; `valueSync()` reverts to `cleanValue` when the two
 diverge. This component reproduces that exactly — the state fields
 (`_cleanValue`, `_dirtyValue`, `_dirty`, `_clean`) and the timer
-(`armValueSyncTimer()` / `clearValueSyncTimer()`) now live in
-`Ch5LightInputBaseClass`, and the toggle only supplies the abstract
-`valueSync()` body.
+(`armValueSyncTimer()` / `clearValueSyncTimer()`) live in the toggle.
+The timeout duration is an opt-in base property.
 
 Consequences, all matching legacy:
 
@@ -478,8 +463,9 @@ Consequences, all matching legacy:
 `querySelectorAll("[feedbackmode='submit']")` and then calls `submit()`,
 `reset()`, `getDirty()` and `getValid()` on whatever it finds. That is why
 `ch5-light-toggle` did **not** need a port of the heavy `Ch5CommonInput`; it only
-needed those four methods plus the `feedbackmode` attribute. The shared parts
-live in `Ch5LightInputBaseClass` so the next light input gets them for free.
+needed those four methods plus the `feedbackmode` attribute. Attribute handling
+and notifications live in `Ch5LightBaseClass` as opt-in common settings; the
+toggle keeps its own form methods and state.
 
 The two modes:
 
@@ -693,12 +679,10 @@ public disconnectedCallback() {
 If you need to add a new attribute to this component, **classify it first**
 (§4 of ch5-button.md):
 
-1. **Base-provided** — already inherited from `Ch5LightBaseClass` or, for
-   form-input concerns (`feedbackmode`, `signalvaluesynctimeout`, dirty/clean,
-   focusability), from `Ch5LightInputBaseClass`; do nothing. If the concern is
-   shared by *every* light form input, add it to `Ch5LightInputBaseClass` rather
-   than to this component — and never to `Ch5LightBaseClass`, which non-input
-   components like `ch5-button` also pay for.
+1. **Base-provided** — select the relevant `Ch5LightBaseClass.COMMON_PROPERTIES`
+   entry in `PROPERTY_SETTINGS`, as with `customClass`. Keep shared input
+   attributes opt-in; do not add them to `LIGHT_BASE_PROPERTY_SETTINGS`.
+   Value state, form methods and timers remain specific to the input component.
 2. **Pure-CSS (static)** — add to `HANDLE_SHAPES` (or create a new enum); styled
    by theme SCSS only; **not** observed, **no** store entry, **no** JS.
 3. **JS-rendered** — add to `OBSERVED_ATTRIBUTES` + `PROPERTY_SETTINGS` + cached
@@ -736,12 +720,20 @@ If you need to add a new attribute to this component, **classify it first**
   (pure-CSS), `value` (JS-rendered), `receivestatevalue` (shadow-channel signal),
   and `sendeventonclick` (send signal). Follows the `ch5-button` reference
   implementation pattern at 1000-instance scale.
-- **2026-09-04** — Added form-input support. Introduced
-  [Ch5LightInputBaseClass](../ch5-light-base/ch5-light-input-base-class.ts) (the
-  light counterpart of `Ch5CommonInput`) and re-parented `Ch5LightToggle` onto
-  it. New: `feedbackmode`, `submit()` / `reset()` / `getDirty()` / `getValid()` /
+- **2026-09-04** — Added form-input support with a separate input base
+  (subsequently replaced with opt-in common settings). New: `feedbackmode`,
+  `submit()` / `reset()` / `getDirty()` / `getValid()` /
   `getValue()`, bubbling `dirty` / `clean` events with inline `ondirty` /
   `onclean` handlers, and host focusability (`tabindex` + `blur()` on disable).
   Moved `signalvaluesynctimeout`, `DEFAULT_VALUE_SYNC_TIMEOUT`, the value-sync
   timer and the `_cleanValue` / `_dirtyValue` state out of this component into
   the new base. `direct` mode behavior is unchanged.
+- **2026-10-27** — Removed the separate input base. Input attributes are selected
+  from `Ch5LightBaseClass.COMMON_PROPERTIES`; the toggle extends the light base
+  directly and owns its form state and revert timer.
+  Imports of `TCh5LightFeedbackMode` now come from the light base module (or its
+  barrel); there is no separate input-base module or export.
+  Removed inline `ondirty` / `onclean` support; bubbling events and form state
+  handling remain supported.
+  Removed `disabled` observation and automatic focus/tabindex management; CSS
+  styling, on-demand click blocking and enable-signal priority remain supported.

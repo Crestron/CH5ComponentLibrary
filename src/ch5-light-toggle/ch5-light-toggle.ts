@@ -1,5 +1,4 @@
 import { Ch5LightBaseClass } from "../ch5-light-base/ch5-light-base-class";
-import { Ch5LightInputBaseClass } from "../ch5-light-base/ch5-light-input-base-class";
 import { ICh5LightPropertySettings } from "../ch5-light-base/ch5-light-properties";
 import { Ch5LightSignal, TCh5LightSignalType } from "../ch5-light-base/ch5-light-signal";
 import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-registry";
@@ -8,7 +7,7 @@ import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-r
 // hierarchy, signal wiring lifecycle, lazy DOM creation pattern, and the
 // GC/allocation rules this file follows. Update that document alongside any
 // behavior/API change made here.
-export class Ch5LightToggle extends Ch5LightInputBaseClass {
+export class Ch5LightToggle extends Ch5LightBaseClass {
 
 	//#region Constants
 
@@ -26,6 +25,8 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
 		Ch5LightBaseClass.COMMON_PROPERTIES.customClass,
 		Ch5LightBaseClass.COMMON_PROPERTIES.customStyle,
+		Ch5LightBaseClass.COMMON_PROPERTIES.feedbackMode,
+		Ch5LightBaseClass.COMMON_PROPERTIES.signalValueSyncTimeout,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomClass,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomStyle,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateShowPulse,
@@ -54,6 +55,14 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	//#region Variables
 
 	private _isInitialized = false;
+
+	protected _dirty = false;
+	protected _clean = true;
+	protected _submitted = false;
+	protected _cleanValue: boolean | string | number = '';
+	protected _dirtyValue: boolean | string | number = '';
+	private _valueSyncTimer: number | null = null;
+	private readonly _onValueSyncTimeout = () => this.valueSync();
 
 	// Core DOM structure (always created)
 	private _elHandle: HTMLSpanElement | null = null;
@@ -94,6 +103,20 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	//#endregion
 
 	//#region Getters and Setters
+
+	public set cleanValue(value: boolean | string | number) {
+		this._cleanValue = value;
+	}
+	public get cleanValue(): boolean | string | number {
+		return this._cleanValue;
+	}
+
+	public set dirtyValue(value: boolean | string | number) {
+		this._dirtyValue = value;
+	}
+	public get dirtyValue(): boolean | string | number {
+		return this._dirtyValue;
+	}
 
 	/**
 	 * Main label. Rendered as HTML to match legacy ch5-toggle's handleLabel().
@@ -242,9 +265,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	public static get observedAttributes(): string[] {
 		return [
-			// Already includes LIGHT_BASE_OBSERVED_ATTRIBUTES plus feedbackmode /
-			// signalvaluesynctimeout / disabled.
-			...Ch5LightInputBaseClass.LIGHT_INPUT_OBSERVED_ATTRIBUTES,
+			...Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES,
 			...Ch5LightToggle.OBSERVED_ATTRIBUTES
 		];
 	}
@@ -314,9 +335,9 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 				this.sendEventOnClick = newValue ?? '';
 				break;
 			default:
-				// Delegate base attributes (show / disabled / debug / trace / feedbackmode /
+				// Delegate base attributes (show / debug / trace / feedbackmode /
 				// signalvaluesynctimeout / receivestateenable / receivestateshow / sendeventonshow)
-				// to Ch5LightInputBaseClass and Ch5LightBaseClass.
+				// to Ch5LightBaseClass.
 				super.attributeChangedCallback(attr, oldValue, newValue);
 				break;
 		}
@@ -370,9 +391,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 			this._clickWired = true;
 		}
 
-		// Apply base attributes (show / disabled / feedbackmode / receivestateenable /
-		// receivestateshow / sendeventonshow) last, once the toggle exists so the overridden
-		// disabled handler can reach it. Also applies the host tabindex. Idempotent on reconnect.
+		// Apply base attributes and signal bindings after the toggle DOM exists.
 		super.connectedCallback();
 
 		// (Re)subscribe to receive signals. No-op when none are set; safe on reconnect
@@ -388,6 +407,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	public disconnectedCallback() {
 		this.logStart('disconnectedCallback()');
+		this.clearValueSyncTimer();
 
 		// Release signal subscriptions (names kept so connectedCallback re-subscribes).
 		this.clearSignalSubscription(this.receiveStateValue);
@@ -398,8 +418,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 			this._clickWired = false;
 		}
 
-		// Let the base release its own opt-in subscriptions (receiveStateEnable / receiveStateShow)
-		// and cancel any pending value-sync revert.
+		// Let the base release its own opt-in subscriptions (receiveStateEnable / receiveStateShow).
 		super.disconnectedCallback();
 		this.logStop();
 	}
@@ -805,6 +824,40 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	/** Current toggle state (form contract + dirty/clean event details). */
 	public getValue(): boolean {
 		return this.value;
+	}
+
+	public getDirty(): boolean {
+		return this.feedbackMode === 'submit' ? this._dirty : false;
+	}
+
+	public getValid(): boolean {
+		return true;
+	}
+
+	public setDirty(): void {
+		this._dirty = true;
+		this._clean = false;
+		this.notifyInputState('dirty', this.getValue());
+	}
+
+	public setClean(): void {
+		this.clearValueSyncTimer();
+		this._dirty = false;
+		this._clean = true;
+		this._submitted = false;
+		this.notifyInputState('clean', this.getValue());
+	}
+
+	protected armValueSyncTimer(): void {
+		this.clearValueSyncTimer();
+		this._valueSyncTimer = window.setTimeout(this._onValueSyncTimeout, this.signalValueSyncTimeout);
+	}
+
+	protected clearValueSyncTimer(): void {
+		if (this._valueSyncTimer !== null) {
+			window.clearTimeout(this._valueSyncTimer);
+			this._valueSyncTimer = null;
+		}
 	}
 
 	/** Legacy sends a momentary pulse (true then false), not the resulting state. */
