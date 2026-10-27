@@ -178,26 +178,4 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
   * @attributeType "Integer"
   */
   signalValueSyncTimeout: string | number;
-  /**
-   * @documentation
-   * [
-   * "`onclean` attribute",
-   * "***",
-   * "Runs when a clean event is initiated."
-   * ]
-   * @name onclean
-   * @attributeType "String"
-   */
-  onclean: {};
-  /**
-   * @documentation
-   * [
-   * "`ondirty` attribute",
-   * "***",
-   * "Runs when a dirty event is initiated."
-   * ]
-   * @name ondirty
-   * @attributeType "String"
-   */
-  ondirty: {};
 }

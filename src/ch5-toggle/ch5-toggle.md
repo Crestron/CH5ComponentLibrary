@@ -1,9 +1,9 @@
-# `ch5-light-toggle` — Design & Maintenance Reference
+# `ch5-toggle` — Design & Maintenance Reference
 
-> **Living document.** This file is the source of truth for how `Ch5LightToggle`
+> **Living document.** This file is the source of truth for how `Ch5Toggle`
 > (and the `Ch5LightBaseClass` it extends) is designed, why it is designed that
 > way, and how to extend it safely. Whenever you change
-> [ch5-light-toggle.ts](ch5-light-toggle.ts) or
+> [ch5-toggle.ts](ch5-toggle.ts) or
 > [ch5-light-base-class.ts](../ch5-light-base/ch5-light-base-class.ts) in a way
 > that affects behavior, public API, or the design rules below, **update this
 > file in the same change**. Treat stale sections here as a bug.
@@ -12,20 +12,20 @@
 
 ## 1. What this component is
 
-`ch5-light-toggle` (`Ch5LightToggle`) is a **lightweight, high-density
-alternative to `ch5-toggle`**. It is built for screens that need hundreds or
+`ch5-toggle` (`Ch5Toggle`) is the library's lightweight, high-density toggle.
+It is built for screens that need hundreds or
 thousands of simultaneous toggle instances (e.g. settings panels, control
 matrices) where the full `Ch5Common` / `Ch5BaseClass` machinery (lodash,
 `Ch5Properties`, `MutationObserver`, full signal subscription framework, etc.)
 is too heavy per-instance.
 
-**Key optimization: LAZY DOM CREATION.** Unlike the old `ch5-toggle`, which
-always creates 5 DOM elements (label, iconOn, iconOff, labelOn, labelOff) even
-when empty, `ch5-light-toggle` **only creates elements when they have content**.
+**Key optimization: LAZY DOM CREATION.** The previous implementation always
+created 5 DOM elements (label, iconOn, iconOff, labelOn, labelOff) even when
+empty; this implementation **only creates elements when they have content**.
 At 1000 instances with no labels/icons, this saves **5000 DOM nodes** vs the
-old toggle.
+previous implementation.
 
-It supports **full feature parity with `ch5-toggle`** but with smarter resource
+It preserves the toggle's public behavior while using more efficient resource
 management:
 
 | Feature | Supported? | Implementation |
@@ -51,10 +51,10 @@ management:
 
 ### Dimensional compatibility
 
-Default dimensions **match the old `ch5-toggle`** exactly:
+Default dimensions retain compatibility with the previous toggle styling:
 - Regular size: **80px × 20px** minimum (track width × height)
 - Knob: **20px × 20px**
-- Size variants: same as old toggle (x-small, small, regular, large, x-large)
+- Size variants: x-small, small, regular, large, and x-large
 
 ---
 
@@ -63,9 +63,9 @@ Default dimensions **match the old `ch5-toggle`** exactly:
 ```mermaid
 graph TD
     HTMLElement --> Ch5LightBaseClass
-    Ch5LightBaseClass --> Ch5LightToggle
+    Ch5LightBaseClass --> Ch5Toggle
     Ch5LightProperties -. "owned by (1 instance)" .-> Ch5LightBaseClass
-    Ch5LightSignal -. "owned lazily (0..1 instance)" .-> Ch5LightToggle
+    Ch5LightSignal -. "owned lazily (0..1 instance)" .-> Ch5Toggle
 ```
 
 - **[Ch5LightBaseClass](../ch5-light-base/ch5-light-base-class.ts)** — abstract
@@ -73,7 +73,7 @@ graph TD
   `Ch5Common`). Owns the `Ch5LightProperties` store and handles `show` /
   `noshowtype`, `receivestateenable`, `receivestateshow`, `sendeventonshow`,
   `disabled` (the only attributes common to every light component).
-- **Ch5LightToggle** extends the light base directly. It selects `feedbackMode`,
+- **Ch5Toggle** extends the light base directly. It selects `feedbackMode`,
   `signalValueSyncTimeout` from
   `COMMON_PROPERTIES`, just like `customClass`. The base supplies attribute handling,
   submit-mode notifications. The toggle owns its
@@ -90,7 +90,7 @@ graph TD
   `Ch5SignalFactory` (the same signal bus the rest of the library uses).
   Created **lazily**, only for toggles that actually use a `receivestate*`
   or `sendevent*` signal attribute.
-- **Ch5LightToggle** — this component. Owns its own DOM (with lazy creation
+- **Ch5Toggle** — this component. Owns its own DOM (with lazy creation
   for optional elements) and wires the signals and the click behavior.
 
 > **No `Ch5LightPressable`.** Legacy `ch5-toggle` binds a plain `click` listener
@@ -111,12 +111,12 @@ components.
 
 | File | Responsibility |
 |---|---|
-| [ch5-light-toggle.ts](ch5-light-toggle.ts) | This component: DOM creation, attribute wiring, signal wiring |
-| [index.ts](index.ts) | Barrel export (`export * from './ch5-light-toggle'`) |
+| [ch5-toggle.ts](ch5-toggle.ts) | This component: DOM creation, attribute wiring, signal wiring |
+| [index.ts](index.ts) | Barrel export (`export * from './ch5-toggle'`) |
 | [../ch5-light-base/ch5-light-base-class.ts](../ch5-light-base/ch5-light-base-class.ts) | Abstract base: `show` / `noshowtype` / `receivestateenable` / `receivestateshow` / `sendeventonshow`, lifecycle contract |
 | [../ch5-light-base/ch5-light-properties.ts](../ch5-light-base/ch5-light-properties.ts) | Shared property store (get/set/add, change-detection only) |
 | [../ch5-light-base/ch5-light-signal.ts](../ch5-light-base/ch5-light-signal.ts) | Shared signal subscribe/unsubscribe helper |
-| `_light-toggle.scss` *(theme repo — not in this workspace)* | CSS for track, handle, animations, and `handleshape` variants |
+| `_toggle.scss` *(theme repo — not in this workspace)* | CSS for track, handle, animations, and `handleshape` variants |
 
 ---
 
@@ -168,8 +168,8 @@ core signal references or subscription keys. External removal releases both subs
 
 ### Static constants
 
-- `ELEMENT_NAME = 'ch5-light-toggle'`
-- `PRIMARY_CSS_CLASS = 'ch5-light-toggle'`
+- `ELEMENT_NAME = 'ch5-toggle'`
+- `PRIMARY_CSS_CLASS = 'ch5-toggle'`
 - `HANDLE_SHAPES = ['circle', 'rectangle']`
 - `SIZES = ['x-small', 'small', 'regular', 'large', 'x-large']`
 
@@ -206,9 +206,9 @@ core signal references or subscription keys. External removal releases both subs
 
 ## 5. Lazy DOM creation (the "light" optimization)
 
-### The problem with the old ch5-toggle
+### The previous DOM structure
 
-The old `ch5-toggle` component **always creates these 5 elements** in `createInternalHtml()`:
+The previous implementation **always created these 5 elements** in `createInternalHtml()`:
 
 ```html
 <span class="ch5-toggle__label" hidden=""></span>
@@ -222,9 +222,9 @@ Even when the toggle has **no label, no icons, and no on/off text**, these 5
 empty elements exist in the DOM. At 1000 instances, that's **5000 useless DOM
 nodes** consuming memory and slowing down layout/rendering.
 
-### The ch5-light-toggle solution
+### Current implementation
 
-`ch5-light-toggle` uses **conditional creation**:
+`ch5-toggle` uses **conditional creation**:
 
 ```ts
 // Label element is created ONLY when the label attribute is set and non-empty
@@ -253,7 +253,7 @@ of the handle — there is no per-state wrapper element.
 
 ### DOM structure comparison
 
-**Old ch5-toggle (always 5+ elements):**
+**Previous implementation (always 5+ elements):**
 ```html
 <ch5-toggle>
   <div class="ch5-toggle">
@@ -275,28 +275,28 @@ of the handle — there is no per-state wrapper element.
 </ch5-toggle>
 ```
 
-**New ch5-light-toggle (minimal DOM when no content):**
+**Current ch5-toggle (minimal DOM when no content):**
 ```html
-<ch5-light-toggle>
+<ch5-toggle>
   <!-- NO label element if label="" -->
-  <span class="ch5-light-toggle__handle">
-    <a class="ch5-light-toggle__knob"></a>  <!-- only the knob, always present -->
+  <span class="ch5-toggle__handle">
+    <a class="ch5-toggle__knob"></a>  <!-- only the knob, always present -->
   </span>
-</ch5-light-toggle>
+</ch5-toggle>
 ```
 
-**New ch5-light-toggle (full content, all elements present):**
+**Current ch5-toggle (full content, all elements present):**
 ```html
-<ch5-light-toggle>
-  <span class="ch5-light-toggle__label">Main Label</span>
-  <span class="ch5-light-toggle__handle">
-    <i class="ch5-light-toggle__off-icon fas fa-times"></i>
-    <span class="ch5-light-toggle__off-label">OFF</span>
-    <i class="ch5-light-toggle__on-icon fas fa-check"></i>
-    <span class="ch5-light-toggle__on-label">ON</span>
-    <a class="ch5-light-toggle__knob"></a>
+<ch5-toggle>
+  <span class="ch5-toggle__label">Main Label</span>
+  <span class="ch5-toggle__handle">
+    <i class="ch5-toggle__off-icon fas fa-times"></i>
+    <span class="ch5-toggle__off-label">OFF</span>
+    <i class="ch5-toggle__on-icon fas fa-check"></i>
+    <span class="ch5-toggle__on-label">ON</span>
+    <a class="ch5-toggle__knob"></a>
   </span>
-</ch5-light-toggle>
+</ch5-toggle>
 ```
 
 ### Handle child ordering
@@ -310,7 +310,7 @@ state in CSS.
 
 ### Performance impact
 
-| Scenario | Old ch5-toggle | ch5-light-toggle | DOM nodes saved |
+| Scenario | Previous implementation | Current ch5-toggle | DOM nodes saved |
 |---|---|---|---|
 | 1000 toggles, no labels/icons | 5000+ empty elements | 0 empty elements | **5000** |
 | 1000 toggles, label only | 5000 (4 empty per) | 0 (only label) | **4000** |
@@ -427,7 +427,7 @@ blur events then work without component listeners or re-dispatch.
 No theme change was needed for this. Legacy `ch5-toggle` is focusable in exactly
 the same way and suppresses the ring with `ch5-toggle:focus { outline: none; }`;
 the light toggle's existing `outline: none` / `:focus-visible { outline: none }`
-in `_light-toggle-default.scss` already matches that, so the CH5ThemeEditor repo
+in `_toggle-default.scss` already matches that, so the CH5ThemeEditor repo
 carries **zero** diff for this feature.
 
 ### 6.6 Value sync (the 1500 ms spring-back)
@@ -452,7 +452,7 @@ Consequences, all matching legacy:
   feedback, the value reverts to the last confirmed state.
 - With `feedbackmode="submit"` **no** timer is armed on click at all — the value
   simply stays dirty until `submit()` (which arms it) or `reset()`.
-- `<ch5-light-toggle value="true">` still starts ON: `attributeChangedCallback`
+- `<ch5-toggle value="true">` still starts ON: `attributeChangedCallback`
   runs before `connectedCallback` on upgrade, and `connectedCallback` then seeds
   `_cleanValue = true`. A click turns it OFF and it springs back ON.
 
@@ -462,7 +462,7 @@ Consequences, all matching legacy:
 (see [ch5-form.ts](../ch5-form/ch5-form.ts)): it collects
 `querySelectorAll("[feedbackmode='submit']")` and then calls `submit()`,
 `reset()`, `getDirty()` and `getValid()` on whatever it finds. That is why
-`ch5-light-toggle` did **not** need a port of the heavy `Ch5CommonInput`; it only
+`ch5-toggle` did **not** need a port of the heavy `Ch5CommonInput`; it only
 needed those four methods plus the `feedbackmode` attribute. Attribute handling
 and notifications live in `Ch5LightBaseClass` as opt-in common settings; the
 toggle keeps its own form methods and state.
@@ -490,21 +490,21 @@ is not `submit`. Existing markup behaves identically.
 ### 7.1 DOM shape
 
 ```
-<ch5-light-toggle class="ch5-light-toggle"
+<ch5-toggle class="ch5-toggle"
                   handleshape="circle|rectangle"?
                   size="x-small|small|regular|large|x-large"?
                   checked?
                   aria-checked="true|false"
                   role="switch">
-  <span class="ch5-light-toggle__label"></span>        <!-- lazy -->
-  <span class="ch5-light-toggle__handle">
-    <i    class="ch5-light-toggle__off-icon"></i>      <!-- lazy -->
-    <span class="ch5-light-toggle__off-label"></span>  <!-- lazy -->
-    <i    class="ch5-light-toggle__on-icon"></i>       <!-- lazy -->
-    <span class="ch5-light-toggle__on-label"></span>   <!-- lazy -->
-    <a    class="ch5-light-toggle__knob"></a>          <!-- always -->
+  <span class="ch5-toggle__label"></span>        <!-- lazy -->
+  <span class="ch5-toggle__handle">
+    <i    class="ch5-toggle__off-icon"></i>      <!-- lazy -->
+    <span class="ch5-toggle__off-label"></span>  <!-- lazy -->
+    <i    class="ch5-toggle__on-icon"></i>       <!-- lazy -->
+    <span class="ch5-toggle__on-label"></span>   <!-- lazy -->
+    <a    class="ch5-toggle__knob"></a>          <!-- always -->
   </span>
-</ch5-light-toggle>
+</ch5-toggle>
 ```
 
 - `handleshape` and `size` are styled purely via CSS attribute selectors (no JS).
@@ -512,7 +512,7 @@ is not `submit`. Existing markup behaves identically.
   `aria-checked`. The theme styles `[checked]` / `:not([checked])`; it must never
   style `[value]`, which is author input only and is never written back.
 - Handle children are appended in whatever order their attributes arrive; the
-  visual sequence is fixed by `order: 0..3` in `_light-toggle-content.scss`. The
+  visual sequence is fixed by `order: 0..3` in `_toggle-content.scss`. The
   knob is `position: absolute`, so it is out of flex flow and needs no ordering.
   There is deliberately **no** DOM-ordering logic in the TypeScript.
 
@@ -637,7 +637,7 @@ private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
 
 public constructor() {
     super();
-    this._ch5Properties.add(Ch5LightToggle.PROPERTY_SETTINGS);  // reads, never retains
+    this._ch5Properties.add(Ch5Toggle.PROPERTY_SETTINGS);  // reads, never retains
 }
 ```
 

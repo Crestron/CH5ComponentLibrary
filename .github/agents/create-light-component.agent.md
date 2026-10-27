@@ -2,7 +2,7 @@
 description: "Use when creating a new lightweight Ch5 web component (a 'light' component) that extends Ch5LightBaseClass the same way ch5-button does. Give it a component name and a list of attributes; it classifies each attribute (pure-CSS, JS-rendered, receive signal, send signal, or base-provided), then scaffolds the component .ts, index.ts barrel, design .md doc, registration, AND complete theme SCSS files following CH5ThemeEditor patterns — all following the high-density / 1000-instance performance rules proven in ch5-button."
 name: "Create Light Ch5 Component"
 tools: [read, search, edit, execute, todo]
-argument-hint: "Component name + attributes to implement (e.g. 'ch5-light-toggle: label, iconclass, receivestatevalue, sendeventonclick')"
+argument-hint: "Component name + attributes to implement (e.g. 'ch5-status-indicator: label, iconclass, receivestatevalue, sendeventonclick')"
 model: ["Claude Sonnet 4.5 (copilot)", "GPT-5 (copilot)"]
 user-invocable: true
 ---
