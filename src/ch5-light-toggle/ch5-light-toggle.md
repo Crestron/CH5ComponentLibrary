@@ -461,9 +461,10 @@ Consequences, all matching legacy:
 - With **no** `receivestatevalue` bound, clicking shows the new state for
   `signalvaluesynctimeout` ms and then springs back. This is intentional — the
   control panel is expected to confirm the change over a feedback join.
-- With `receivestatevalue` bound, feedback arriving before the timeout updates
-  `_cleanValue`, clears the dirty flag and cancels the timer, so the new state
-  sticks.
+- With `receivestatevalue` bound, clicks still update the visible value
+  optimistically. Feedback arriving before the timeout updates `_cleanValue`,
+  clears the dirty flag and cancels the timer, so the new state sticks; without
+  feedback, the value reverts to the last confirmed state.
 - With `feedbackmode="submit"` **no** timer is armed on click at all — the value
   simply stays dirty until `submit()` (which arms it) or `reset()`.
 - `<ch5-light-toggle value="true">` still starts ON: `attributeChangedCallback`

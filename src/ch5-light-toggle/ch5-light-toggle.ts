@@ -769,7 +769,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 
 	/** Flips the toggle exactly as legacy's public toggleChecked() does. */
 	public toggleChecked(): void {
-		this.value = !this.value;
+		this._ch5Properties.set<boolean>('value', !this.value, this._onValueChange);
 
 		if (!this._dirty) {
 			this._dirtyValue = this.value;
@@ -799,7 +799,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 	/** Legacy reset(): discards local edits and restores the confirmed value. */
 	public reset(): void {
 		this.setClean();
-		this.value = this._cleanValue as boolean;
+		this._ch5Properties.set<boolean>('value', this._cleanValue as boolean, this._onValueChange);
 	}
 
 	/** Current toggle state (form contract + dirty/clean event details). */
@@ -826,7 +826,7 @@ export class Ch5LightToggle extends Ch5LightInputBaseClass {
 		this.log('valueSync()');
 		this.clearValueSyncTimer();
 		if (this._dirtyValue !== this._cleanValue) {
-			this.value = this._cleanValue as boolean;
+			this._ch5Properties.set<boolean>('value', this._cleanValue as boolean, this._onValueChange);
 			this.setClean();
 		}
 	}
