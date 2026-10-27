@@ -316,7 +316,7 @@ export abstract class Ch5LightInputBaseClass extends Ch5LightBaseClass {
 		if (signalChannel !== null) {
 			return signalChannel === 'false';
 		}
-		return this.hasAttribute('disabled');
+		return this.hasAttribute('disabled') && this.getAttribute('disabled')?.toLowerCase() !== 'false';
 	}
 
 	/**
