@@ -409,6 +409,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 		// Legacy seeds the confirmed value from the initial attribute at connect.
 		this._cleanValue = this.value;
+		if (!this.hasAttribute('tabindex')) {
+			this.tabIndex = 0;
+		}
 
 		this.logStop();
 	}
@@ -675,7 +678,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		} else {
 			this.removeAttribute('checked');
 		}
-		// role="switch" is meaningless without its state; `disabled` is left to CSS.
+		// role="switch" is meaningless without its state.
 		this.setAttribute('aria-checked', value ? 'true' : 'false');
 	}
 
