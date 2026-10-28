@@ -323,10 +323,11 @@ export class Ch5Animation extends Ch5Common implements ICh5AnimationAttributes {
   }
 
   private handleAnimationStyle() {
-    Ch5Animation.ANIMATION_STYLES_CLASS.forEach((clsName) => {
-      this._iconContainer.classList.remove(clsName);
-    });
-    this._iconContainer.classList.add(this.animationStyle === 'spinner' ? Ch5Animation.ANIMATION_STYLES_CLASS[1] : this.animationStyle === 'ring' ? Ch5Animation.ANIMATION_STYLES_CLASS[0] : this.animationStyle === 'roller' ? Ch5Animation.ANIMATION_STYLES_CLASS[2] : Ch5Animation.ANIMATION_STYLES_CLASS[0]);
+    const styleIndex = Ch5Animation.ANIMATION_STYLES.indexOf(this.animationStyle);
+    const iconClass = Ch5Animation.ANIMATION_STYLES_CLASS[styleIndex === -1 ? 0 : styleIndex];
+
+    this._iconContainer.classList.remove(...Ch5Animation.ANIMATION_STYLES_CLASS);
+    this._iconContainer.classList.add(iconClass);
   }
 
   private updateCssClass() {
