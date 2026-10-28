@@ -86,11 +86,6 @@ export class Ch5LightProperties {
 		return this._values[name] as T;
 	}
 
-	/** Returns whether a property was registered on this store. */
-	public has(name: string): boolean {
-		return Object.prototype.hasOwnProperty.call(this._values, name);
-	}
-
 	/**
 	 * Sets a property value. `onChange` fires only on an actual change (avoiding
 	 * redundant DOM work) and receives the PREVIOUS value, so callers keyed by the old

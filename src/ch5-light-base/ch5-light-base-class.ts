@@ -29,7 +29,9 @@ export type { TCh5LightShowType };
  * `disabled` is styled entirely from CSS via the host `[disabled]` attribute
  * selector — the STATIC attribute needs no JS and is never mutated by this class.
  *
- * Inputs can select `signalValueSyncTimeout` from COMMON_PROPERTIES.
+ * Inputs can select `signalValueSyncTimeout` from COMMON_PROPERTIES to observe
+ * its attribute. The base initializes its value for every light component.
+ * Inherited setters accept direct assignments without registration checks.
  * Value state and revert timers belong to the concrete input, not every light
  * component.
  *
@@ -405,11 +407,9 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	}
 
 	public set signalValueSyncTimeout(value: number) {
-		if (this._ch5Properties.has('signalValueSyncTimeout')) {
-			const timeout = Number(value);
-			this._ch5Properties.set<number>('signalValueSyncTimeout',
-				isNaN(timeout) ? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : timeout);
-		}
+		const timeout = Number(value);
+		this._ch5Properties.set<number>('signalValueSyncTimeout',
+			isNaN(timeout) ? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : timeout);
 	}
 	public get signalValueSyncTimeout(): number {
 		return this._ch5Properties.get<number>('signalValueSyncTimeout');
@@ -462,13 +462,10 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 
 	/**
 	 * Opt-in signal name: a rising edge writes show="true", accepting plain boolean
-	 * and repeatdigital values. Components must select this COMMON_PROPERTIES entry.
+	 * and repeatdigital values. Select this COMMON_PROPERTIES entry to observe its attribute.
 	 * Writes go through the show attribute, so a bound receiveStateShow keeps priority.
 	 */
 	public set receiveStateShowPulse(value: string) {
-		if (!this._ch5Properties.has('receiveStateShowPulse')) {
-			return;
-		}
 		this._ch5Properties.set<string>('receiveStateShowPulse', value ?? '', this._onReceiveStateShowPulseChange);
 	}
 	public get receiveStateShowPulse(): string {
@@ -481,9 +478,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 * A bound receiveStateShow still controls the effective visibility.
 	 */
 	public set receiveStateHidePulse(value: string) {
-		if (!this._ch5Properties.has('receiveStateHidePulse')) {
-			return;
-		}
 		this._ch5Properties.set<string>('receiveStateHidePulse', value ?? '', this._onReceiveStateHidePulseChange);
 	}
 	public get receiveStateHidePulse(): string {
@@ -1174,11 +1168,9 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 */
 	protected initLightBaseAttributes(): void {
 		this.applyPreConfiguredAttributes();
-		if (this._ch5Properties.has('signalValueSyncTimeout')) {
-			const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
-			this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
-				? timeout : Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT;
-		}
+		const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
+		this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
+			? timeout : Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT;
 		if (!this.hasAttribute('receivestateshow')) {
 			const show = this.hasAttribute('show')
 				? Ch5LightBaseClass.normalizeBooleanValue(this.getAttribute('show'), true, true)
