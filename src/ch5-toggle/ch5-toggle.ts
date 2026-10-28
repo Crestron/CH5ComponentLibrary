@@ -760,7 +760,11 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	private handleClick(): void {
 		this.log('handleClick()');
-		if (this.isInputDisabled()) {
+		const signalChannel = this.getAttribute(Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE);
+		const isDisabled = signalChannel !== null
+			? signalChannel === 'false'
+			: this.hasAttribute('disabled') && this.getAttribute('disabled')?.toLowerCase() !== 'false';
+		if (isDisabled) {
 			return;
 		}
 		this.toggleChecked();

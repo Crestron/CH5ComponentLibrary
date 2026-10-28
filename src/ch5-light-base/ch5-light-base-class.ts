@@ -684,14 +684,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 
 	//#region Protected Methods
 
-	protected isInputDisabled(): boolean {
-		const signalChannel = this.getAttribute(Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE);
-		if (signalChannel !== null) {
-			return signalChannel === 'false';
-		}
-		return this.hasAttribute('disabled') && this.getAttribute('disabled')?.toLowerCase() !== 'false';
-	}
-
 	/**
 	 * Returns the framework-unique id (`cr-id-N`) assigned to this component,
 	 * mirroring `Ch5Common.getCrId()`.

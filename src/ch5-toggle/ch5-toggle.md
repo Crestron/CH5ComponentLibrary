@@ -391,7 +391,7 @@ signal, and dispatches a bubbling `change` event carrying `{ value }`.
 does it. The theme sets `pointer-events: none` for
 `[disabled]:not([disabled="false" i]):not([data-signal-enable])` and for
 `[data-signal-enable="false"]`, so pointer clicks never reach a disabled toggle.
-`handleClick()` also early-returns via `isInputDisabled()` so a synthetic click
+`handleClick()` also checks the effective disabled state inline so a synthetic click
 cannot flip a disabled toggle. This check reads the current attribute and signal
 channel on demand; `disabled` is not observed and has no property-store setting.
 
