@@ -127,7 +127,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		if (this.receiveStateScriptLabelHtml) {
 			return; // Signal has priority
 		}
-		let normalizedValue = val ?? '';
+		let normalizedValue = val !== null && val !== void 0 ? String(val) : '';
 		if (normalizedValue) {
 			normalizedValue = this._getTranslatedValue('label', normalizedValue);
 		}
@@ -141,7 +141,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Text displayed inside the toggle when in the ON state (e.g., "ON", "I").
 	 */
 	public set labelOn(val: string) {
-		let labelOnValue = val ?? '';
+		let labelOnValue = val !== null && val !== void 0 ? String(val) : '';
 		if (labelOnValue) {
 			labelOnValue = this._getTranslatedValue('labelOn', labelOnValue);
 		}
@@ -155,7 +155,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Text displayed inside the toggle when in the OFF state (e.g., "OFF", "O").
 	 */
 	public set labelOff(val: string) {
-		let labelOffValue = val ?? '';
+		let labelOffValue = val !== null && val !== void 0 ? String(val) : '';
 		if (labelOffValue) {
 			labelOffValue = this._getTranslatedValue('labelOff', labelOffValue);
 		}
