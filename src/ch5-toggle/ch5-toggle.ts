@@ -23,11 +23,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Safe to share: `add()` only reads each entry, never retains it.
 	 */
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
-		Ch5LightBaseClass.COMMON_PROPERTIES.customClass,
-		Ch5LightBaseClass.COMMON_PROPERTIES.customStyle,
 		Ch5LightBaseClass.COMMON_PROPERTIES.signalValueSyncTimeout,
-		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomClass,
-		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateCustomStyle,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateShowPulse,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateHidePulse,
 		{ name: 'label', default: '', type: 'string' },

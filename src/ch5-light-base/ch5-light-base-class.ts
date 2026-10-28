@@ -29,12 +29,6 @@ export type { TCh5LightShowType };
  * `disabled` is styled entirely from CSS via the host `[disabled]` attribute
  * selector — the STATIC attribute needs no JS and is never mutated by this class.
  *
- * `customClass` and `customStyle` are opt-in base features: a concrete light
- * component selects the corresponding `COMMON_PROPERTIES` entries in its own
- * property settings to enable their static attributes and receive-state signals. The
- * signals take priority while bound; clearing one restores its static attribute.
- * The button family omits these settings, so the inherited properties are inert.
- *
  * Inputs can select `signalValueSyncTimeout` from COMMON_PROPERTIES.
  * Value state and revert timers belong to the concrete input, not every light
  * component.
@@ -141,11 +135,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			type: 'enum',
 			enumeratedValues: [...Ch5LightBaseClass.NO_SHOW_TYPES]
 		},
-		customClass: { name: 'customClass', default: '', type: 'string' },
-		customStyle: { name: 'customStyle', default: '', type: 'string' },
 		signalValueSyncTimeout: { name: 'signalValueSyncTimeout', default: Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
-		receiveStateCustomClass: { name: 'receiveStateCustomClass', default: '', type: 'string', contractName: true, direction: 'state' as const, stringJoin: 1 },
-		receiveStateCustomStyle: { name: 'receiveStateCustomStyle', default: '', type: 'string', contractName: true, direction: 'state' as const, stringJoin: 1 },
 		receiveStateEnable: { name: 'receiveStateEnable', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		receiveStateShow: { name: 'receiveStateShow', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		receiveStateShowPulse: { name: 'receiveStateShowPulse', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
@@ -311,8 +301,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// Ch5Button) - created ONCE per instance so repeated `show`/`noshowType`
 	// writes (e.g. driven by a fast-changing signal) never allocate a new closure.
 	private readonly _onShowChange = () => this.handleShow();
-	private readonly _onCustomClassChange = (oldValue: string) => this.applyCustomClass(oldValue);
-	private readonly _onCustomStyleChange = () => this.applyCustomStyle();
 
 	// --- base receive-state signal wiring (opt-in) -----------------------------
 	// These subscriptions share `_baseSignals` and use cached callbacks. They are
@@ -330,10 +318,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// Cached value callback (created ONCE per instance) so repeated (re)subscribes
 	// never allocate a new closure.
 	private readonly _onSignalEnableValue = (value: boolean) => this.applyEnableState(value);
-	private readonly _onReceiveStateCustomClassChange = (oldSignalName: string) => this.handleReceiveStateCustomClass(oldSignalName);
-	private readonly _onReceiveStateCustomStyleChange = (oldSignalName: string) => this.handleReceiveStateCustomStyle(oldSignalName);
-	private readonly _onSignalCustomClassValue = (value: string) => this.applySignalCustomClass(value);
-	private readonly _onSignalCustomStyleValue = (value: string) => this.applySignalCustomStyle(value);
 
 	// --- receiveStateShow signal wiring (opt-in) ------------------------------
 	// The base's second signal. Reuses the SAME lazy `_baseSignals` helper as
@@ -429,46 +413,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	}
 	public get signalValueSyncTimeout(): number {
 		return this._ch5Properties.get<number>('signalValueSyncTimeout');
-	}
-
-	public set customClass(value: string) {
-		if (!this._ch5Properties.has('customClass') || this.receiveStateCustomClass || this.hasAttribute('receivestatecustomclass')) {
-			return;
-		}
-		this._ch5Properties.set<string>('customClass', value ?? '', this._onCustomClassChange);
-	}
-	public get customClass(): string {
-		return this._ch5Properties.get<string>('customClass');
-	}
-
-	public set customStyle(value: string) {
-		if (!this._ch5Properties.has('customStyle') || this.receiveStateCustomStyle || this.hasAttribute('receivestatecustomstyle')) {
-			return;
-		}
-		this._ch5Properties.set<string>('customStyle', value ?? '', this._onCustomStyleChange);
-	}
-	public get customStyle(): string {
-		return this._ch5Properties.get<string>('customStyle');
-	}
-
-	public set receiveStateCustomClass(value: string) {
-		if (!this._ch5Properties.has('receiveStateCustomClass')) {
-			return;
-		}
-		this._ch5Properties.set<string>('receiveStateCustomClass', value ?? '', this._onReceiveStateCustomClassChange);
-	}
-	public get receiveStateCustomClass(): string {
-		return this._ch5Properties.get<string>('receiveStateCustomClass');
-	}
-
-	public set receiveStateCustomStyle(value: string) {
-		if (!this._ch5Properties.has('receiveStateCustomStyle')) {
-			return;
-		}
-		this._ch5Properties.set<string>('receiveStateCustomStyle', value ?? '', this._onReceiveStateCustomStyleChange);
-	}
-	public get receiveStateCustomStyle(): string {
-		return this._ch5Properties.get<string>('receiveStateCustomStyle');
 	}
 
 	/**
@@ -655,8 +599,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		// the store holds the contract-prefixed signal names (no-op when absent).
 		this.applyContractName();
 		// Subscribe the opt-in base signals (each a no-op when its attribute is absent).
-		this.subscribeReceiveStateCustomClass();
-		this.subscribeReceiveStateCustomStyle();
 		this.subscribeReceiveStateEnable();
 		this.subscribeReceiveStateShow();
 		this.subscribeReceiveStateShowPulse();
@@ -672,18 +614,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			case 'signalvaluesynctimeout':
 				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
 					? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : Number(newValue);
-				break;
-			case 'customclass':
-				this.customClass = newValue ?? '';
-				break;
-			case 'customstyle':
-				this.customStyle = newValue ?? '';
-				break;
-			case 'receivestatecustomclass':
-				this.receiveStateCustomClass = newValue ?? '';
-				break;
-			case 'receivestatecustomstyle':
-				this.receiveStateCustomStyle = newValue ?? '';
 				break;
 			case 'show':
 				this.show = this.coerceBooleanAttribute('show', true);
@@ -744,8 +674,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		}
 		this._baseSignals?.unsubscribe(languageChangedSignalName);
 		this.currentLanguage = '';
-		this.clearReceiveStateCustomClassSubscription(this.receiveStateCustomClass);
-		this.clearReceiveStateCustomStyleSubscription(this.receiveStateCustomStyle);
 		this.clearReceiveStateEnableSubscription(this.receiveStateEnable);
 		this.clearReceiveStateShowSubscription(this.receiveStateShow);
 		this.clearReceiveStateShowPulseSubscription(this.receiveStateShowPulse);
@@ -1069,90 +997,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			return value;
 		}
 		return contractName + value;
-	}
-
-	private applyCustomClass(previousValue: string): void {
-		if (!this._ch5Properties.has('customClass')) {
-			return;
-		}
-		const previousClasses = previousValue.split(/\s+/);
-		for (let i = 0; i < previousClasses.length; i++) {
-			if (previousClasses[i]) {
-				this.classList.remove(previousClasses[i]);
-			}
-		}
-		const nextClasses = this.customClass.split(/\s+/);
-		for (let i = 0; i < nextClasses.length; i++) {
-			if (nextClasses[i]) {
-				this.classList.add(nextClasses[i]);
-			}
-		}
-	}
-
-	private applyCustomStyle(): void {
-		if (this._ch5Properties.has('customStyle')) {
-			this.style.cssText = this.customStyle;
-		}
-	}
-
-	private applySignalCustomClass(value: string): void {
-		if (this._ch5Properties.has('receiveStateCustomClass')) {
-			this._ch5Properties.set<string>('customClass', value ?? '', this._onCustomClassChange);
-		}
-	}
-
-	private applySignalCustomStyle(value: string): void {
-		if (this._ch5Properties.has('receiveStateCustomStyle')) {
-			this._ch5Properties.set<string>('customStyle', value ?? '', this._onCustomStyleChange);
-		}
-	}
-
-	private handleReceiveStateCustomClass(oldSignalName: string): void {
-		this.clearReceiveStateCustomClassSubscription(oldSignalName);
-		if (!this._ch5Properties.has('receiveStateCustomClass')) {
-			return;
-		}
-		if (this.receiveStateCustomClass) {
-			this.subscribeReceiveStateCustomClass();
-		} else {
-			this.customClass = this.getAttribute('customclass') ?? '';
-		}
-	}
-
-	private handleReceiveStateCustomStyle(oldSignalName: string): void {
-		this.clearReceiveStateCustomStyleSubscription(oldSignalName);
-		if (!this._ch5Properties.has('receiveStateCustomStyle')) {
-			return;
-		}
-		if (this.receiveStateCustomStyle) {
-			this.subscribeReceiveStateCustomStyle();
-		} else {
-			this.customStyle = this.getAttribute('customstyle') ?? '';
-		}
-	}
-
-	private subscribeReceiveStateCustomClass(): void {
-		const name = this.receiveStateCustomClass;
-		if (!this._ch5Properties.has('receiveStateCustomClass') || !name || !this.isConnected) {
-			return;
-		}
-		(this._baseSignals ??= new Ch5LightSignal()).subscribe<string>(name, 'string', this._onSignalCustomClassValue);
-	}
-
-	private subscribeReceiveStateCustomStyle(): void {
-		const name = this.receiveStateCustomStyle;
-		if (!this._ch5Properties.has('receiveStateCustomStyle') || !name || !this.isConnected) {
-			return;
-		}
-		(this._baseSignals ??= new Ch5LightSignal()).subscribe<string>(name, 'string', this._onSignalCustomStyleValue);
-	}
-
-	private clearReceiveStateCustomClassSubscription(signalName: string): void {
-		this._baseSignals?.unsubscribe(signalName);
-	}
-
-	private clearReceiveStateCustomStyleSubscription(signalName: string): void {
-		this._baseSignals?.unsubscribe(signalName);
 	}
 
 	/**

@@ -43,7 +43,6 @@ management:
 | `change` event | ✅ | `CustomEvent<{ value }>`, bubbling |
 | `focus` / `blur` | Native | No automatic `tabindex` or focus management; authors may supply `tabindex`. |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
-| `customClass` / `customStyle` | ✅ | Applied to the host; `receiveStateCustomClass` / `receiveStateCustomStyle` signals override the static values while bound |
 
 ### Dimensional compatibility
 
@@ -70,7 +69,7 @@ graph TD
   `noshowtype`, `receivestateenable`, `receivestateshow`, `sendeventonshow`,
   `disabled` (the only attributes common to every light component).
 - **Ch5Toggle** extends the light base directly. It selects `signalValueSyncTimeout`
-  from `COMMON_PROPERTIES`, just like `customClass`. The base supplies attribute
+  from `COMMON_PROPERTIES`. The base supplies attribute
   handling. The toggle owns its
   confirmed value and revert timer. Non-input components do not
   register these settings or allocate input state, timers or timeout callbacks.
@@ -131,10 +130,6 @@ components.
 | `size` | `size` | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. The property setter reflects valid values to the host attribute and falls back to `regular` for invalid inputs. Rendering remains **pure-CSS** via `[size]` selectors; no property-store entry or observed callback is needed. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Takes priority while bound; clearing it restores the current static `value` attribute. |
 | `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over static `label` while bound; clearing it restores the current static `label` attribute. |
-| `customclass` | `customClass` | `string` | `''` | Additional host class names. Replaced when changed; classes are removed when the value is cleared. |
-| `customstyle` | `customStyle` | `string` | `''` | Inline CSS text applied to the host's `style.cssText`. |
-| `receivestatecustomclass` | `receiveStateCustomClass` | `string` (signal name) | `''` | String signal that overrides `customClass` while bound; removing the binding restores the static `customclass` attribute. |
-| `receivestatecustomstyle` | `receiveStateCustomStyle` | `string` (signal name) | `''` | String signal that overrides `customStyle` while bound; removing the binding restores the static `customstyle` attribute. |
 | `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Opt-in `Ch5LightBaseClass` setting. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
@@ -644,7 +639,7 @@ If you need to add a new attribute to this component, **classify it first**
 (§4 of ch5-button.md):
 
 1. **Base-provided** — select the relevant `Ch5LightBaseClass.COMMON_PROPERTIES`
-   entry in `PROPERTY_SETTINGS`, as with `customClass`. Keep shared input
+  entry in `PROPERTY_SETTINGS`, as with `signalValueSyncTimeout`. Keep shared input
    attributes opt-in; do not add them to `LIGHT_BASE_PROPERTY_SETTINGS`.
   Value state and timers remain specific to the input component.
 2. **Pure-CSS (static)** — add to `HANDLE_SHAPES` (or create a new enum); styled
