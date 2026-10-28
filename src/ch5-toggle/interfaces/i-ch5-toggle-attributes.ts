@@ -1,5 +1,5 @@
 import { ICh5CommonAttributesToggle } from "../../ch5-common/interfaces/i-ch5-common-attributes-toggle";
-import { TCh5ToggleHandleShape, TCh5ToggleOrientation, TCh5ToggleSize } from './t-ch5-toggle';
+import { TCh5ToggleHandleShape, TCh5ToggleSize } from './t-ch5-toggle';
 
 /**
  * @ignore
@@ -77,18 +77,6 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
    * @attributeType "String"
    */
   iconOff: string;
-  /**
-   * @documentation
-   * [
-   * "`orientation` attribute",
-   * "***",
-   * "The default value is horizontal. Possible values are 'horizontal' or 'vertical'. Sets the control elements in a horizontal or vertical orientation, For vertical alignment, it will apply a CSS class that will rotate the, component 90 degrees (-90 degrees counter clockwise)"
-   * ]
-   * @name orientation
-   * @default horizontal
-   * @attributeType "EnumeratedValue"
-   */
-  orientation: TCh5ToggleOrientation;
   /**
    * @documentation
    * [

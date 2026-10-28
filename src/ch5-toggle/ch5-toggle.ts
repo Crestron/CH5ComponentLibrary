@@ -2,7 +2,7 @@ import { Ch5LightBaseClass } from "../ch5-light-base/ch5-light-base-class";
 import { ICh5LightPropertySettings } from "../ch5-light-base/ch5-light-properties";
 import { Ch5LightSignal, TCh5LightSignalType } from "../ch5-light-base/ch5-light-signal";
 import { Ch5SignalAttributeRegistry } from "../ch5-common/ch5-signal-attribute-registry";
-import type { TCh5ToggleHandleShape, TCh5ToggleOrientation, TCh5ToggleSize } from "./interfaces/t-ch5-toggle";
+import type { TCh5ToggleHandleShape, TCh5ToggleSize } from "./interfaces/t-ch5-toggle";
 
 // See ch5-toggle.md (same folder) for the full design reference: class
 // hierarchy, signal wiring lifecycle, lazy DOM creation pattern, and the
@@ -16,7 +16,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	public static readonly PRIMARY_CSS_CLASS = 'ch5-toggle';
 	public static readonly HANDLE_SHAPES: readonly TCh5ToggleHandleShape[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly TCh5ToggleSize[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
-	public static readonly ORIENTATIONS: readonly TCh5ToggleOrientation[] = ['horizontal', 'vertical'];
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -178,13 +177,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	}
 	public get size(): TCh5ToggleSize {
 		return this.getEnumHostAttribute('size', Ch5Toggle.SIZES, 'regular');
-	}
-
-	public set orientation(value: TCh5ToggleOrientation) {
-		this.setEnumHostAttribute('orientation', value, Ch5Toggle.ORIENTATIONS, Ch5Toggle.ORIENTATIONS[0]);
-	}
-	public get orientation(): TCh5ToggleOrientation {
-		return this.getEnumHostAttribute('orientation', Ch5Toggle.ORIENTATIONS, Ch5Toggle.ORIENTATIONS[0]);
 	}
 
 	/** Toggle state. A bound receiveStateValue signal takes priority over static writes. */

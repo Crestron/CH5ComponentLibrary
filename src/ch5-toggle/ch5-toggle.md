@@ -44,7 +44,6 @@ management:
 | `focus` / `blur` | Native | No automatic `tabindex` or focus management; authors may supply `tabindex`. |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
 | `customClass` / `customStyle` | ✅ | Applied to the host; `receiveStateCustomClass` / `receiveStateCustomStyle` signals override the static values while bound |
-| `orientation` (horizontal/vertical) | ✅ | CSS-only host attribute; vertical mode swaps the track axes and knob travel using the selected size's theme dimensions |
 
 ### Dimensional compatibility
 
