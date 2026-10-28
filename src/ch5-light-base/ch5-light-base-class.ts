@@ -8,7 +8,6 @@ import { TCh5LightShowType } from "./interfaces/t-ch5-light-base";
 import { Ch5Config } from "../ch5-common/ch5-config";
 
 export type { TCh5LightShowType };
-export type TCh5LightFeedbackMode = 'direct' | 'submit';
 
 /**
  * Lightweight base class for the "light" family of Ch5 components
@@ -36,10 +35,8 @@ export type TCh5LightFeedbackMode = 'direct' | 'submit';
  * signals take priority while bound; clearing one restores its static attribute.
  * The button family omits these settings, so the inherited properties are inert.
  *
- * Form inputs can also select `feedbackMode` and `signalValueSyncTimeout`
- * from COMMON_PROPERTIES. The base handles their attributes and
- * submit-mode notifications only when selected. Value state,
- * form methods and revert timers belong to the concrete input, not every light
+ * Inputs can select `signalValueSyncTimeout` from COMMON_PROPERTIES.
+ * Value state and revert timers belong to the concrete input, not every light
  * component.
  *
  * `receiveStateEnable` is a **strictly opt-in** boolean receive signal. It costs nothing when absent: no
@@ -128,7 +125,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	/** Valid `noshowtype` values, in the same order as `Ch5BaseClass` (default first). */
 	public static readonly NO_SHOW_TYPES: readonly TCh5LightShowType[] = ['display', 'visibility', 'remove'];
 
-	public static readonly FEEDBACK_MODES: readonly TCh5LightFeedbackMode[] = ['direct', 'submit'];
 	public static readonly DEFAULT_VALUE_SYNC_TIMEOUT = 1500;
 
 	/** Host CSS class that hides the element via `display:none` (shipped in the theme). */
@@ -147,11 +143,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		},
 		customClass: { name: 'customClass', default: '', type: 'string' },
 		customStyle: { name: 'customStyle', default: '', type: 'string' },
-		feedbackMode: {
-			name: 'feedbackMode', default: Ch5LightBaseClass.FEEDBACK_MODES[0], type: 'enum',
-			enumeratedValues: [...Ch5LightBaseClass.FEEDBACK_MODES],
-			valueOnAttributeEmpty: Ch5LightBaseClass.FEEDBACK_MODES[0]
-		},
 		signalValueSyncTimeout: { name: 'signalValueSyncTimeout', default: Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
 		receiveStateCustomClass: { name: 'receiveStateCustomClass', default: '', type: 'string', contractName: true, direction: 'state' as const, stringJoin: 1 },
 		receiveStateCustomStyle: { name: 'receiveStateCustomStyle', default: '', type: 'string', contractName: true, direction: 'state' as const, stringJoin: 1 },
@@ -429,15 +420,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		return attr.toLowerCase() === 'true' || attr === '';
 	}
 
-	public set feedbackMode(value: TCh5LightFeedbackMode) {
-		if (this._ch5Properties.has('feedbackMode')) {
-			this._ch5Properties.set<TCh5LightFeedbackMode>('feedbackMode', Ch5LightBaseClass.toFeedbackMode(value));
-		}
-	}
-	public get feedbackMode(): TCh5LightFeedbackMode {
-		return this._ch5Properties.get<TCh5LightFeedbackMode>('feedbackMode');
-	}
-
 	public set signalValueSyncTimeout(value: number) {
 		if (this._ch5Properties.has('signalValueSyncTimeout')) {
 			const timeout = Number(value);
@@ -687,9 +669,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			return;
 		}
 		switch (attr) {
-			case 'feedbackmode':
-				this.feedbackMode = Ch5LightBaseClass.toFeedbackMode(newValue);
-				break;
 			case 'signalvaluesynctimeout':
 				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
 					? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : Number(newValue);
@@ -783,17 +762,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			return signalChannel === 'false';
 		}
 		return this.hasAttribute('disabled') && this.getAttribute('disabled')?.toLowerCase() !== 'false';
-	}
-
-	protected notifyInputState(state: 'dirty' | 'clean', value: boolean | string | number): void {
-		if (this.feedbackMode !== 'submit') {
-			return;
-		}
-		this.dispatchEvent(new CustomEvent(state, {
-			bubbles: true,
-			cancelable: false,
-			detail: { value }
-		}));
 	}
 
 	/**
@@ -1370,9 +1338,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 */
 	protected initLightBaseAttributes(): void {
 		this.applyPreConfiguredAttributes();
-		if (this._ch5Properties.has('feedbackMode')) {
-			this.feedbackMode = Ch5LightBaseClass.toFeedbackMode(this.getAttribute('feedbackmode'));
-		}
 		if (this._ch5Properties.has('signalValueSyncTimeout')) {
 			const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
 			this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
@@ -1503,12 +1468,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	//#endregion
 
 	//#region Helpers
-
-	private static toFeedbackMode(value: string | null | undefined): TCh5LightFeedbackMode {
-		const mode = (value ?? '').trim().toLowerCase() as TCh5LightFeedbackMode;
-		return Ch5LightBaseClass.FEEDBACK_MODES.indexOf(mode) < 0
-			? Ch5LightBaseClass.FEEDBACK_MODES[0] : mode;
-	}
 
 	/**
 	 * Coerces a boolean-like value to a canonical boolean without pulling in lodash.

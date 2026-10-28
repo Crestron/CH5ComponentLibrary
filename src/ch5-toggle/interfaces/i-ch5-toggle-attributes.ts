@@ -1,6 +1,5 @@
 import { ICh5CommonAttributesToggle } from "../../ch5-common/interfaces/i-ch5-common-attributes-toggle";
 import { TCh5ToggleHandleShape, TCh5ToggleOrientation, TCh5ToggleSize } from './t-ch5-toggle';
-import { TCh5CommonInputFeedbackModes } from "../../ch5-common-input/interfaces/t-ch5-common-input";
 
 /**
  * @ignore
@@ -151,18 +150,6 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
    */
   sendEventOnClick: string;
   /**
-   * @documentation
-   * [
-   * "`feedbackmode` attribute",
-   * "***",
-   * "feedbackMode sends the input text changes based on the attribute value. The default value for feedbackMode attribute is 'direct' Valid values: 'direct' and 'submit'."
-   * ]
-   * @name feedbackmode
-   * @default direct
-   * @attributeType "EnumeratedValue"
-   */
-  feedbackMode: TCh5CommonInputFeedbackModes;
-  /**
   * @documentation
   * [
   * "`signalvaluesynctimeout` attribute",
@@ -170,7 +157,7 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
   * "The default value is 1500. Defines the time between when the user clicks the ",
   * "toggle and the time the toggle will check if the value is equal ",
   * "with the value from the signal. If the value is not equal, it will apply ",
-  * "the value from the signal automatically. Apply only for feedbackMode direct."
+  * "the value from the signal automatically."
   *
   * ]
   * @name signalvaluesynctimeout
