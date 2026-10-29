@@ -16,6 +16,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	public static readonly PRIMARY_CSS_CLASS = 'ch5-toggle';
 	public static readonly HANDLE_SHAPES: readonly TCh5ToggleHandleShape[] = ['circle', 'rectangle'];
 	public static readonly SIZES: readonly TCh5ToggleSize[] = ['x-small', 'small', 'regular', 'large', 'x-large'];
+	public static readonly DEFAULT_VALUE_SYNC_TIMEOUT = 1500;
 
 	/**
 	 * Property settings for the shared `_ch5Properties` store. STATIC so the array
@@ -23,7 +24,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Safe to share: `add()` only reads each entry, never retains it.
 	 */
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
-		Ch5LightBaseClass.COMMON_PROPERTIES.signalValueSyncTimeout,
+		{ name: 'signalValueSyncTimeout', default: Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateShowPulse,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateHidePulse,
 		{ name: 'label', default: '', type: 'string' },
@@ -94,6 +95,15 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	//#endregion
 
 	//#region Getters and Setters
+
+	public set signalValueSyncTimeout(value: number) {
+		const timeout = Number(value);
+		this._ch5Properties.set<number>('signalValueSyncTimeout',
+			isNaN(timeout) ? Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT : timeout);
+	}
+	public get signalValueSyncTimeout(): number {
+		return this._ch5Properties.get<number>('signalValueSyncTimeout');
+	}
 
 	/**
 	 * Main label. Rendered as HTML to match legacy ch5-toggle's handleLabel().
@@ -284,6 +294,10 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.logStart('attributeChangedCallback');
 		this.log('ch5-toggle attributeChangedCallback(', attr, oldValue, newValue, ')');
 		switch (attr) {
+			case 'signalvaluesynctimeout':
+				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
+					? Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT : Number(newValue);
+				break;
 			case 'label':
 				this.label = newValue ?? '';
 				break;
@@ -313,7 +327,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 				break;
 			default:
 				// Delegate base attributes (show / debug / trace /
-				// signalvaluesynctimeout / receivestateenable / receivestateshow / sendeventonshow)
+				// receivestateenable / receivestateshow / sendeventonshow)
 				// to Ch5LightBaseClass.
 				super.attributeChangedCallback(attr, oldValue, newValue);
 				break;
@@ -370,6 +384,10 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 		// Apply base attributes and signal bindings after the toggle DOM exists.
 		super.connectedCallback();
+
+		const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
+		this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
+			? timeout : Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT;
 
 		// (Re)subscribe to receive signals. No-op when none are set; safe on reconnect
 		// (disconnect tore down the subscription but kept the name).

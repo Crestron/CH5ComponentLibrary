@@ -39,7 +39,7 @@ management:
 | `receivestatevalue` (signal → value) | ✅ | Boolean signal with write-through |
 | `receivestatescriptlabelhtml` (signal → label) | ✅ | String signal written into the `label` slot as HTML |
 | `sendeventonclick` | ✅ | Momentary pulse (`true` then `false`) on click |
-| `signalvaluesynctimeout` | ✅ | Opt-in base setting; toggle owns the revert timer |
+| `signalvaluesynctimeout` | ✅ | Toggle-owned setting and revert timer |
 | `change` event | ✅ | `CustomEvent<{ value }>`, bubbling |
 | `focus` / `blur` | Native | No automatic `tabindex` or focus management; authors may supply `tabindex`. |
 | `show` / `noshowtype` / `disabled` | ✅ | Via `Ch5LightBaseClass` |
@@ -68,11 +68,10 @@ graph TD
   `Ch5Common`). Owns the `Ch5LightProperties` store and handles `show` /
   `noshowtype`, `receivestateenable`, `receivestateshow`, `sendeventonshow`,
   `disabled` (the only attributes common to every light component).
-- **Ch5Toggle** extends the light base directly. It selects `signalValueSyncTimeout`
-  from `COMMON_PROPERTIES`. The base supplies attribute
-  handling. The toggle owns its
-  confirmed value and revert timer. Non-input components do not
-  register these settings or allocate input state, timers or timeout callbacks.
+- **Ch5Toggle** extends the light base directly. It owns `signalValueSyncTimeout`,
+  including its default, property settings, accessors, attribute handling and
+  connect-time initialization, along with its confirmed value and revert timer.
+  Other light components do not expose the timeout API or initialize timeout state.
 - **[Ch5LightProperties](../ch5-light-base/ch5-light-properties.ts)** — a
   minimal, dependency-free key/value store with change-detection (`set` only
   invokes its callback when the value actually changed). One instance is
@@ -130,7 +129,7 @@ components.
 | `size` | `size` | enum | `regular` | One of `'x-small'`, `'small'`, `'regular'`, `'large'`, `'x-large'`. The property setter reflects valid values to the host attribute and falls back to `regular` for invalid inputs. Rendering remains **pure-CSS** via `[size]` selectors; no property-store entry or observed callback is needed. |
 | `receivestatevalue` | `receiveStateValue` | `string` (signal name) | `''` | Boolean signal driving toggle value. Takes priority while bound; clearing it restores the current static `value` attribute. |
 | `receivestatescriptlabelhtml` | `receiveStateScriptLabelHtml` | `string` (signal name) | `''` | String signal written into the `label` slot as HTML. Takes priority over static `label` while bound; clearing it restores the current static `label` attribute. |
-| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Opt-in `Ch5LightBaseClass` setting. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
+| `signalvaluesynctimeout` | `signalValueSyncTimeout` | `number` (ms) | `1500` | Toggle-owned setting. How long a locally-changed `value` is held before reverting to the last feedback-confirmed value. |
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
@@ -161,14 +160,15 @@ core signal references or subscription keys. External removal releases both subs
 - `PRIMARY_CSS_CLASS = 'ch5-toggle'`
 - `HANDLE_SHAPES = ['circle', 'rectangle']`
 - `SIZES = ['x-small', 'small', 'regular', 'large', 'x-large']`
+- `DEFAULT_VALUE_SYNC_TIMEOUT = 1500`
 
 ### Static methods
 
 - `registerCustomElement()` — idempotent `customElements.define(...)` guard.
 - `observedAttributes` — merges `Ch5LightBaseClass.LIGHT_BASE_OBSERVED_ATTRIBUTES`
-  with this component's selected common settings (`signalvaluesynctimeout`) and its own
+  with this component's selected common settings and its own
   `OBSERVED_ATTRIBUTES` (`label`, `labelon`, `labeloff`, `iconon`, `iconoff`, `value`,
-  `receivestatevalue`, `receivestatescriptlabelhtml`, `sendeventonclick`,
+  `receivestatevalue`, `receivestatescriptlabelhtml`, `sendeventonclick`, `signalvaluesynctimeout`,
   `receivestateshowpulse`, `receivestatehidepulse`, and the custom-class/style attributes).
 
 ### Instance methods
@@ -624,10 +624,11 @@ disconnect.
 
 ```ts
 public disconnectedCallback() {
+    this.clearValueSyncTimer();
     this.clearSignalSubscription(this.receiveStateValue);              // releases rxjs subscription
     this.clearSignalSubscription(this.receiveStateScriptLabelHtml);
     this.removeEventListener('click', this._onClick);                  // guarded by _clickWired
-    super.disconnectedCallback();                                      // base cancels the pending revert timer
+    super.disconnectedCallback();
 }
 ```
 
@@ -639,9 +640,10 @@ If you need to add a new attribute to this component, **classify it first**
 (§4 of ch5-button.md):
 
 1. **Base-provided** — select the relevant `Ch5LightBaseClass.COMMON_PROPERTIES`
-  entry in `PROPERTY_SETTINGS`, as with `signalValueSyncTimeout`. Keep shared input
+   entry in `PROPERTY_SETTINGS`, as with `receiveStateShowPulse`. Keep optional
    attributes opt-in; do not add them to `LIGHT_BASE_PROPERTY_SETTINGS`.
-  Value state and timers remain specific to the input component.
+   Input-specific settings such as `signalValueSyncTimeout`, value state and
+   timers remain specific to the input component.
 2. **Pure-CSS (static)** — add to `HANDLE_SHAPES` (or create a new enum); styled
    by theme SCSS only; **not** observed, **no** store entry, **no** JS.
 3. **JS-rendered** — add to `OBSERVED_ATTRIBUTES` + `PROPERTY_SETTINGS` + cached
@@ -700,3 +702,7 @@ If you need to add a new attribute to this component, **classify it first**
   Removed the related form methods and public dirty/clean value properties as
   well. Immediate click sends and value-sync timeout remain supported, using
   one private confirmed-value field instead of dirty/clean bookkeeping.
+- **2026-10-29** — Moved all `signalvaluesynctimeout` implementation from the
+  light base into the toggle, including the default constant, property setting,
+  accessors, attribute handling and connect-time initialization. Existing toggle
+  timeout behavior is unchanged.

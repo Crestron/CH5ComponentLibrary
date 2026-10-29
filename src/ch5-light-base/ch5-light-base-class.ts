@@ -29,11 +29,8 @@ export type { TCh5LightShowType };
  * `disabled` is styled entirely from CSS via the host `[disabled]` attribute
  * selector — the STATIC attribute needs no JS and is never mutated by this class.
  *
- * Inputs can select `signalValueSyncTimeout` from COMMON_PROPERTIES to observe
- * its attribute. The base initializes its value for every light component.
- * Inherited setters accept direct assignments without registration checks.
- * Value state and revert timers belong to the concrete input, not every light
- * component.
+ * Input-specific settings, value state and revert timers belong to the concrete
+ * input, not every light component.
  *
  * `receiveStateEnable` is a **strictly opt-in** boolean receive signal. It costs nothing when absent: no
  * signal helper, subscription or closure is created unless the attribute is
@@ -121,8 +118,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	/** Valid `noshowtype` values, in the same order as `Ch5BaseClass` (default first). */
 	public static readonly NO_SHOW_TYPES: readonly TCh5LightShowType[] = ['display', 'visibility', 'remove'];
 
-	public static readonly DEFAULT_VALUE_SYNC_TIMEOUT = 1500;
-
 	/** Host CSS class that hides the element via `display:none` (shipped in the theme). */
 	public static readonly HIDE_DISPLAY_CSS_CLASS = 'ch5-hide-dis';
 
@@ -137,7 +132,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			type: 'enum',
 			enumeratedValues: [...Ch5LightBaseClass.NO_SHOW_TYPES]
 		},
-		signalValueSyncTimeout: { name: 'signalValueSyncTimeout', default: Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
 		receiveStateEnable: { name: 'receiveStateEnable', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		receiveStateShow: { name: 'receiveStateShow', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
 		receiveStateShowPulse: { name: 'receiveStateShowPulse', default: '', type: 'string', contractName: true, direction: 'state' as const, booleanJoin: 1 },
@@ -406,15 +400,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		return attr.toLowerCase() === 'true' || attr === '';
 	}
 
-	public set signalValueSyncTimeout(value: number) {
-		const timeout = Number(value);
-		this._ch5Properties.set<number>('signalValueSyncTimeout',
-			isNaN(timeout) ? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : timeout);
-	}
-	public get signalValueSyncTimeout(): number {
-		return this._ch5Properties.get<number>('signalValueSyncTimeout');
-	}
-
 	/**
 	 * Name of a Crestron **boolean** signal that enables/disables the host
 	 * (`true` = enabled, `false` = disabled), mirroring `Ch5Common.receiveStateEnable`.
@@ -605,10 +590,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 			return;
 		}
 		switch (attr) {
-			case 'signalvaluesynctimeout':
-				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
-					? Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT : Number(newValue);
-				break;
 			case 'show':
 				this.show = this.coerceBooleanAttribute('show', true);
 				break;
@@ -1168,9 +1149,6 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 */
 	protected initLightBaseAttributes(): void {
 		this.applyPreConfiguredAttributes();
-		const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
-		this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
-			? timeout : Ch5LightBaseClass.DEFAULT_VALUE_SYNC_TIMEOUT;
 		if (!this.hasAttribute('receivestateshow')) {
 			const show = this.hasAttribute('show')
 				? Ch5LightBaseClass.normalizeBooleanValue(this.getAttribute('show'), true, true)
