@@ -171,18 +171,18 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		return this._ch5Properties.get<string>('iconOff');
 	}
 
-	public set handleShape(value: TCh5ToggleHandleShape) {
+	public set handleShape(value: string) {
 		this.setEnumHostAttribute('handleshape', value, Ch5Toggle.HANDLE_SHAPES, Ch5Toggle.HANDLE_SHAPES[0]);
 	}
-	public get handleShape(): TCh5ToggleHandleShape {
-		return this.getEnumHostAttribute('handleshape', Ch5Toggle.HANDLE_SHAPES, Ch5Toggle.HANDLE_SHAPES[0]);
+	public get handleShape(): string {
+		return this.getAttribute('handleshape') || Ch5Toggle.HANDLE_SHAPES[0];
 	}
 
-	public set size(value: TCh5ToggleSize) {
+	public set size(value: string) {
 		this.setEnumHostAttribute('size', value, Ch5Toggle.SIZES, 'regular');
 	}
-	public get size(): TCh5ToggleSize {
-		return this.getEnumHostAttribute('size', Ch5Toggle.SIZES, 'regular');
+	public get size(): string {
+		return this.getAttribute('size') || 'regular';
 	}
 
 	/** Toggle state. A bound receiveStateValue signal takes priority over static writes. */
@@ -192,6 +192,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		}
 		const normalizedValue = Ch5Toggle.normalizeBooleanValue(val, false, false);
 		this._ch5Properties.set<boolean>('value', normalizedValue, this._onValueChange);
+		if (this._isInitialized) {
+			this.setAttribute('value', normalizedValue ? 'true' : 'false');
+		}
 	}
 	public get value(): boolean {
 		return this._ch5Properties.get<boolean>('value');
@@ -314,7 +317,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 				this.iconOff = newValue ?? '';
 				break;
 			case 'value':
-				this.value = newValue as unknown as boolean;
+				this.value = this.coerceBooleanAttribute('value', false, false);
 				break;
 			case 'receivestatevalue':
 				this.receiveStateValue = newValue ?? '';
