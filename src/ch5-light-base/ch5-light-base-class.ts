@@ -369,7 +369,9 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		if (this.receiveStateShow || this.hasAttribute('receivestateshow')) {
 			return;
 		}
-		this._ch5Properties.set<boolean>('show', value, this._onShowChange);
+		const normalizedValue = Ch5LightBaseClass.normalizeBooleanValue(value, true, true);
+		this._ch5Properties.set<boolean>('show', normalizedValue, this._onShowChange);
+		this.setAttribute('show', normalizedValue ? 'true' : 'false');
 	}
 	public get show(): boolean {
 		return this._ch5Properties.get<boolean>('show');
@@ -1289,14 +1291,13 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 		if (typeof value === 'boolean') {
 			return value;
 		}
-		const normalized = String(value).trim().toLowerCase();
-		if (normalized === '') {
+		if (value === '') {
 			return valueOnEmpty;
 		}
-		if (normalized === 'true' || normalized === 'yes' || normalized === '1' || normalized === 'on') {
+		if (value === 'true') {
 			return true;
 		}
-		if (normalized === 'false' || normalized === 'no' || normalized === '0' || normalized === 'off') {
+		if (value === 'false') {
 			return false;
 		}
 		return defaultValue;
@@ -1329,12 +1330,12 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 * second pass sees an already-canonical `"true"` / `"false"` value and does not
 	 * reflect again, so there is no loop. Off the hot path (attribute changes only).
 	 */
-	protected coerceBooleanAttribute(attributeName: string, defaultValue: boolean): boolean {
+	protected coerceBooleanAttribute(attributeName: string, defaultValue: boolean, valueOnEmpty = true): boolean {
 		if (!this.hasAttribute(attributeName)) {
 			return defaultValue;
 		}
 		const rawValue = this.getAttribute(attributeName);
-		const resolved = Ch5LightBaseClass.normalizeBooleanValue(rawValue ?? '', defaultValue, true);
+		const resolved = Ch5LightBaseClass.normalizeBooleanValue(rawValue?.toLowerCase() ?? '', defaultValue, valueOnEmpty);
 		// Reflect onto the DOM when the author's value isn't already canonical, so an
 		// invalid or shorthand value ("kjgkjg", "1", "TRUE") is normalized in the DOM.
 		if (rawValue !== 'true' && rawValue !== 'false' && rawValue !== '') {
