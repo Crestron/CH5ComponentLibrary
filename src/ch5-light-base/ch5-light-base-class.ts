@@ -385,7 +385,7 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	/**
 	 * Static disabled state. Pure CSS attribute owned by the light base.
 	 * Can be overridden by receiveStateEnable via data-signal-enable channel.
-	 * Setter accepts: `true`, `'true'`, `1`, `'1'`, and `''` as true.
+	 * Setter accepts: `true`, `'true'`, and `''` as true.
 	 * Any other value is normalized to false.
 	 */
 	public set disabled(value: boolean | string | number | null | undefined) {

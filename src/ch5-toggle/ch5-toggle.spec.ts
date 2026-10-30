@@ -150,6 +150,16 @@ describe('Ch5Toggle opt-in input attributes', () => {
 		expect(toggle.value).to.equal(true);
 	});
 
+	it('matches button selected boolean rules for disabled attributes', () => {
+		document.body.appendChild(toggle);
+		for (const attribute of ['', 'true', 'TRUE', 'false', 'FALSE', '1', '0', 'invalid', ' true ']) {
+			toggle.setAttribute('disabled', attribute);
+			toggle.value = false;
+			toggle.click();
+			expect(toggle.value, `disabled="${attribute}"`).to.equal(attribute !== '' && attribute.toLowerCase() !== 'true');
+		}
+	});
+
 	it('preserves author tabindex and restores static disabled handling after removing an enable signal', () => {
 		const name = 'LightToggleOptIn.Enable';
 		const signal = Ch5SignalFactory.getInstance().getBooleanSignal(Ch5Signal.getSubscriptionSignalName(name))!;
