@@ -784,7 +784,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		const signalChannel = this.getAttribute(Ch5LightBaseClass.SIGNAL_ATTRIBUTE_ENABLE);
 		const isDisabled = signalChannel !== null
 			? signalChannel === 'false'
-			: this.hasAttribute('disabled') && this.getAttribute('disabled')?.toLowerCase() !== 'false';
+			: this.disabled;
 		if (isDisabled) {
 			return;
 		}

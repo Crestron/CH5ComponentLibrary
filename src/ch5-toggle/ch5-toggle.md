@@ -133,7 +133,7 @@ components.
 | `sendeventonclick` | `sendEventOnClick` | `string` (signal name) | `''` | **Send** signal. Publishes a momentary pulse — `true` immediately followed by `false` — on each click, matching legacy. |
 | `show` | `show` | `boolean` | `true` | Inherited from `Ch5LightBaseClass` |
 | `noshowtype` | `noshowType` | `'display'\|'visibility'\|'remove'` | `'display'` | Inherited from `Ch5LightBaseClass` |
-| `disabled` | `disabled` | boolean | — | Not observed or stored. Styling remains CSS (`[disabled]:not([disabled="false" i])`); clicks read the current effective disabled state in `handleClick()`. An enable signal takes priority. No `tabindex` or focus management. |
+| `disabled` | `disabled` | boolean | — | Not observed or stored. Like `ch5-button`'s `selected`, only a bare/empty attribute or `"true"` (case-insensitive) disables. CSS and `handleClick()` use the same rules. An enable signal takes priority. No `tabindex` or focus management. |
 | `receivestateenable` | `receiveStateEnable` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshow` | `receiveStateShow` | `string` (signal name) | `''` | Inherited from `Ch5LightBaseClass` |
 | `receivestateshowpulse` | `receiveStateShowPulse` | `string` (signal name) | `''` | Sets `show="true"` on a false-to-true edge. Accepts plain booleans and `repeatdigital` values, matching `Ch5Common`. |
@@ -389,7 +389,7 @@ signal, and dispatches a bubbling `change` event carrying `{ value }`.
 
 **Disabled.** Styling is still handled entirely in CSS, exactly as `ch5-button`
 does it. The theme sets `pointer-events: none` for
-`[disabled]:not([disabled="false" i]):not([data-signal-enable])` and for
+`:is([disabled=""], [disabled="true" i]):not([data-signal-enable])` and for
 `[data-signal-enable="false"]`, so pointer clicks never reach a disabled toggle.
 `handleClick()` also checks the effective disabled state inline so a synthetic click
 cannot flip a disabled toggle. This check reads the current attribute and signal
