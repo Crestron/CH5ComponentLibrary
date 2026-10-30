@@ -24,7 +24,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Safe to share: `add()` only reads each entry, never retains it.
 	 */
 	private static readonly PROPERTY_SETTINGS: ICh5LightPropertySettings[] = [
-		{ name: 'signalValueSyncTimeout', default: Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT, type: 'number' },
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateShowPulse,
 		Ch5LightBaseClass.COMMON_PROPERTIES.receiveStateHidePulse,
 		{ name: 'label', default: '', type: 'string' },
@@ -52,6 +51,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 	private _isInitialized = false;
 
+	public signalValueSyncTimeout = Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT;
 	private _confirmedValue = false;
 	private _valueSyncTimer: number | null = null;
 	private readonly _onValueSyncTimeout = () => this.valueSync();
@@ -95,15 +95,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	//#endregion
 
 	//#region Getters and Setters
-
-	public set signalValueSyncTimeout(value: number) {
-		const timeout = Number(value);
-		this._ch5Properties.set<number>('signalValueSyncTimeout',
-			isNaN(timeout) ? Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT : timeout);
-	}
-	public get signalValueSyncTimeout(): number {
-		return this._ch5Properties.get<number>('signalValueSyncTimeout');
-	}
 
 	/**
 	 * Main label. Rendered as HTML to match legacy ch5-toggle's handleLabel().
@@ -297,10 +288,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.logStart('attributeChangedCallback');
 		this.log('ch5-toggle attributeChangedCallback(', attr, oldValue, newValue, ')');
 		switch (attr) {
-			case 'signalvaluesynctimeout':
-				this.signalValueSyncTimeout = newValue === null || newValue.trim() === ''
-					? Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT : Number(newValue);
-				break;
 			case 'label':
 				this.label = newValue ?? '';
 				break;
@@ -387,10 +374,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 		// Apply base attributes and signal bindings after the toggle DOM exists.
 		super.connectedCallback();
-
-		const timeout = Number(this.getAttribute('signalvaluesynctimeout'));
-		this.signalValueSyncTimeout = this.hasAttribute('signalvaluesynctimeout') && !isNaN(timeout)
-			? timeout : Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT;
 
 		// (Re)subscribe to receive signals. No-op when none are set; safe on reconnect
 		// (disconnect tore down the subscription but kept the name).

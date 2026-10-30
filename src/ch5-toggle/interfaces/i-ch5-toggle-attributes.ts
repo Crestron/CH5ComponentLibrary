@@ -137,20 +137,4 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
    * @attributeType "Join"
    */
   sendEventOnClick: string;
-  /**
-  * @documentation
-  * [
-  * "`signalvaluesynctimeout` attribute",
-  * "***",
-  * "The default value is 1500. Defines the time between when the user clicks the ",
-  * "toggle and the time the toggle will check if the value is equal ",
-  * "with the value from the signal. If the value is not equal, it will apply ",
-  * "the value from the signal automatically."
-  *
-  * ]
-  * @name signalvaluesynctimeout
-  * @default 1500
-  * @attributeType "Integer"
-  */
-  signalValueSyncTimeout: string | number;
 }
