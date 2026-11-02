@@ -53,6 +53,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 	public signalValueSyncTimeout = Ch5Toggle.DEFAULT_VALUE_SYNC_TIMEOUT;
 	private _confirmedValue = false;
+	private _selectValueUpdatePending = false;
 	private _valueSyncTimer: number | null = null;
 	private readonly _onValueSyncTimeout = () => this.valueSync();
 
@@ -178,10 +179,17 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 	/** Toggle state. A bound receiveStateValue signal takes priority over static writes. */
 	public set value(val: boolean) {
-		if (this.receiveStateValue) {
+		// Check if toggle is inside a ch5-select or ch5-select-option to determine if update should be deferred
+		const selectUpdate = this._selectValueUpdatePending && this.closest('ch5-select, ch5-select-option') !== null;
+		this._selectValueUpdatePending = false;
+		if (this.receiveStateValue && !selectUpdate) {
 			return;
 		}
 		const normalizedValue = Ch5Toggle.normalizeBooleanValue(val, false, false);
+		if (selectUpdate) {
+			this._confirmedValue = normalizedValue;
+			this.clearValueSyncTimer();
+		}
 		this._ch5Properties.set<boolean>('value', normalizedValue, this._onValueChange);
 		if (this._isInitialized) {
 			this.setAttribute('value', normalizedValue ? 'true' : 'false');
@@ -391,6 +399,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 	public disconnectedCallback() {
 		this.logStart('disconnectedCallback()');
+		this._selectValueUpdatePending = false;
 		this.clearValueSyncTimer();
 
 		// Release signal subscriptions (names kept so connectedCallback re-subscribes).
@@ -772,6 +781,14 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			return;
 		}
 		this.toggleChecked();
+	}
+
+	// Allows the next select-driven value update
+	public setClean(): void {
+		this._selectValueUpdatePending = this.closest('ch5-select, ch5-select-option') !== null;
+		if (this._selectValueUpdatePending) {
+			this.clearValueSyncTimer();
+		}
 	}
 
 	/** Flips the toggle exactly as legacy's public toggleChecked() does. */
