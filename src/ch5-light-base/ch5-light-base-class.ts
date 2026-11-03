@@ -29,10 +29,8 @@ export type { TCh5LightShowType };
  * `disabled` is styled entirely from CSS via the host `[disabled]` attribute
  * selector — the STATIC attribute needs no JS and is never mutated by this class.
  *
- * Input-specific settings, value state and revert timers belong to the concrete
- * input, not every light component.
- *
- * `receiveStateEnable` is a **strictly opt-in** boolean receive signal. It costs nothing when absent: no
+ * `receiveStateEnable` is a **strictly opt-in** boolean receive signal and one
+ * of only two signals the base itself supports. It costs nothing when absent: no
  * signal helper, subscription or closure is created unless the attribute is
  * present (the `Ch5LightSignal` helper is created lazily on first subscribe), so
  * 1000+ signal-free instances pay zero. A signal value of `true` enables the
@@ -298,9 +296,10 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	// writes (e.g. driven by a fast-changing signal) never allocate a new closure.
 	private readonly _onShowChange = () => this.handleShow();
 
-	// --- base receive-state signal wiring (opt-in) -----------------------------
-	// These subscriptions share `_baseSignals` and use cached callbacks. They are
-	// only active when the corresponding receive-state attribute is configured. It is deliberately a
+	// --- receiveStateEnable signal wiring (opt-in) ----------------------------
+	// The only signal the base itself supports. Strictly opt-in: `_baseSignals`
+	// stays null (nothing allocated) unless a `receivestateenable` attribute is
+	// present, so 1000+ signal-free instances pay nothing. It is deliberately a
 	// SEPARATE helper from any a concrete component owns (e.g. the button's own
 	// receiveState* signals), so this base feature never depends on subclass state
 	// and the two never clash. The signal drives the SEPARATE `data-signal-enable`
