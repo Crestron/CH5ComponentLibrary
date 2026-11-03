@@ -20,7 +20,7 @@ automatically — no per-machine setup.
 
    **For the light-component agent:**
    ```
-   Create ch5-status-indicator with: label, iconclass, selected (CSS only),
+   Create ch5-light-toggle with: label, iconclass, selected (CSS only),
    receivestateselected, receivestatelabel, sendeventonclick
    ```
 
