@@ -39,12 +39,11 @@ import { ICh5ToggleAttributes } from "./i-ch5-toggle-attributes";
  *       "\tlabelOff=\"${5:}\"",
  *       "\ticonOn=\"${6:}\"",
  *       "\ticonOff=\"${7:}\"",
- *       "\torientation=\"${8:horizontal}\"",
- *       "\tvalue=\"${9:false}\"",
- *       "\tsize=\"${10:regular}\"",
- *       "\treceiveStateValue=\"${11:}\"",
- *       "\treceiveStateScriptLabelHTML=\"${12:}\"",
- *       "\tsendEventOnClick=\"${13:}\"",
+ *       "\tvalue=\"${8:false}\"",
+ *       "\tsize=\"${9:regular}\"",
+ *       "\treceiveStateValue=\"${10:}\"",
+ *       "\treceiveStateScriptLabelHTML=\"${11:}\"",
+ *       "\tsendEventOnClick=\"${12:}\"",
  *       "</ch5-toggle>$0"
  *       ]
  *    },
@@ -59,9 +58,8 @@ import { ICh5ToggleAttributes } from "./i-ch5-toggle-attributes";
  *       "\tlabelOff=\"${5:}\"",
  *       "\ticonOn=\"${6:}\"",
  *       "\ticonOff=\"${7:}\"",
- *       "\torientation=\"${8:horizontal}\"",
- *       "\tsize=\"${9:regular}\"",
- *       "\tvalue=\"${10:false}\">",
+ *       "\tsize=\"${8:regular}\"",
+ *       "\tvalue=\"${9:false}\">",
  *       "</ch5-toggle>$0"
  *       ]
  *    },
