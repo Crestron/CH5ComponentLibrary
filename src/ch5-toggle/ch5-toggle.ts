@@ -110,6 +110,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			normalizedValue = this._getTranslatedValue('label', normalizedValue);
 		}
 		this._ch5Properties.set<string>('label', normalizedValue, this._onLabelChange);
+		if (this._isInitialized) {
+			this.setAttribute('label', normalizedValue);
+		}
 	}
 	public get label(): string {
 		return this._ch5Properties.get<string>('label');
@@ -124,6 +127,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			labelOnValue = this._getTranslatedValue('labelOn', labelOnValue);
 		}
 		this._ch5Properties.set<string>('labelOn', labelOnValue, this._onLabelOnChange);
+		if (this._isInitialized) {
+			this.setAttribute('labelon', labelOnValue);
+		}
 	}
 	public get labelOn(): string {
 		return this._ch5Properties.get<string>('labelOn');
@@ -138,6 +144,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			labelOffValue = this._getTranslatedValue('labelOff', labelOffValue);
 		}
 		this._ch5Properties.set<string>('labelOff', labelOffValue, this._onLabelOffChange);
+		if (this._isInitialized) {
+			this.setAttribute('labeloff', labelOffValue);
+		}
 	}
 	public get labelOff(): string {
 		return this._ch5Properties.get<string>('labelOff');
@@ -148,6 +157,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set iconOn(val: string) {
 		this._ch5Properties.set<string>('iconOn', val ?? '', this._onIconOnChange);
+		if (this._isInitialized) {
+			this.setAttribute('iconon', val ?? '');
+		}
 	}
 	public get iconOn(): string {
 		return this._ch5Properties.get<string>('iconOn');
@@ -158,6 +170,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set iconOff(val: string) {
 		this._ch5Properties.set<string>('iconOff', val ?? '', this._onIconOffChange);
+		if (this._isInitialized) {
+			this.setAttribute('iconoff', val ?? '');
+		}
 	}
 	public get iconOff(): string {
 		return this._ch5Properties.get<string>('iconOff');
