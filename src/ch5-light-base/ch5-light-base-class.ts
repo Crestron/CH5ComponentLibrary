@@ -7,8 +7,6 @@ import { Ch5SignalAttributeRegistry, Ch5SignalElementAttributeRegistryEntries } 
 import { TCh5LightShowType } from "./interfaces/t-ch5-light-base";
 import { Ch5Config } from "../ch5-common/ch5-config";
 
-export type { TCh5LightShowType };
-
 /**
  * Lightweight base class for the "light" family of Ch5 components
  * (e.g. `ch5-button`).
