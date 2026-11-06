@@ -110,6 +110,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			normalizedValue = this._getTranslatedValue('label', normalizedValue);
 		}
 		this._ch5Properties.set<string>('label', normalizedValue, this._onLabelChange);
+		if (this._isInitialized) {
+			this.setAttribute('label', normalizedValue);
+		}
 	}
 	public get label(): string {
 		return this._ch5Properties.get<string>('label');
@@ -124,6 +127,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			labelOnValue = this._getTranslatedValue('labelOn', labelOnValue);
 		}
 		this._ch5Properties.set<string>('labelOn', labelOnValue, this._onLabelOnChange);
+		if (this._isInitialized) {
+			this.setAttribute('labelon', labelOnValue);
+		}
 	}
 	public get labelOn(): string {
 		return this._ch5Properties.get<string>('labelOn');
@@ -138,6 +144,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			labelOffValue = this._getTranslatedValue('labelOff', labelOffValue);
 		}
 		this._ch5Properties.set<string>('labelOff', labelOffValue, this._onLabelOffChange);
+		if (this._isInitialized) {
+			this.setAttribute('labeloff', labelOffValue);
+		}
 	}
 	public get labelOff(): string {
 		return this._ch5Properties.get<string>('labelOff');
@@ -148,6 +157,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set iconOn(val: string) {
 		this._ch5Properties.set<string>('iconOn', val ?? '', this._onIconOnChange);
+		if (this._isInitialized) {
+			this.setAttribute('iconon', val ?? '');
+		}
 	}
 	public get iconOn(): string {
 		return this._ch5Properties.get<string>('iconOn');
@@ -158,6 +170,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set iconOff(val: string) {
 		this._ch5Properties.set<string>('iconOff', val ?? '', this._onIconOffChange);
+		if (this._isInitialized) {
+			this.setAttribute('iconoff', val ?? '');
+		}
 	}
 	public get iconOff(): string {
 		return this._ch5Properties.get<string>('iconOff');
@@ -450,11 +465,11 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 
 		// Create the handle (always present - contains the sliding knob and on/off content)
 		this._elHandle = document.createElement('span');
-		this._elHandle.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__handle`);
+		this._elHandle.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--handle`);
 
 		// Create the knob (the sliding part - always present)
 		const knob = document.createElement('a');
-		knob.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}__knob`;
+		knob.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}--knob`;
 
 		// Append knob to handle (always)
 		this._elHandle.appendChild(knob);
@@ -486,7 +501,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			// Create the label element if it doesn't exist
 			if (!this._elLabel) {
 				this._elLabel = document.createElement('span');
-				this._elLabel.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__label`);
+				this._elLabel.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--label`);
 				// Insert before the handle
 				this.insertBefore(this._elLabel, this._elHandle);
 			}
@@ -531,7 +546,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			// Create the label element if it doesn't exist
 			if (!this._elLabelOn) {
 				this._elLabelOn = document.createElement('span');
-				this._elLabelOn.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__on-label`);
+				this._elLabelOn.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--label-on`);
 				this._elHandle.appendChild(this._elLabelOn);
 			}
 			this._elLabelOn.innerText = this.labelOn;
@@ -560,7 +575,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			// Create the label element if it doesn't exist
 			if (!this._elLabelOff) {
 				this._elLabelOff = document.createElement('span');
-				this._elLabelOff.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__off-label`);
+				this._elLabelOff.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--label-off`);
 				this._elHandle.appendChild(this._elLabelOff);
 			}
 			this._elLabelOff.innerText = this.labelOff;
@@ -589,12 +604,12 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			// Create the icon element if it doesn't exist
 			if (!this._elIconOn) {
 				this._elIconOn = document.createElement('i');
-				this._elIconOn.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__on-icon`);
+				this._elIconOn.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--icon-on`);
 				this._elHandle.appendChild(this._elIconOn);
 			}
 
 			// Clear old classes and apply new ones
-			this._elIconOn.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}__on-icon`;
+			this._elIconOn.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}--icon-on`;
 			this.iconOn.split(' ').forEach((className: string) => {
 				if (className.trim()) {
 					this._elIconOn!.classList.add(className.trim());
@@ -625,12 +640,12 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 			// Create the icon element if it doesn't exist
 			if (!this._elIconOff) {
 				this._elIconOff = document.createElement('i');
-				this._elIconOff.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}__off-icon`);
+				this._elIconOff.classList.add(`${Ch5Toggle.PRIMARY_CSS_CLASS}--icon-off`);
 				this._elHandle.appendChild(this._elIconOff);
 			}
 
 			// Clear old classes and apply new ones
-			this._elIconOff.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}__off-icon`;
+			this._elIconOff.className = `${Ch5Toggle.PRIMARY_CSS_CLASS}--icon-off`;
 			this.iconOff.split(' ').forEach((className: string) => {
 				if (className.trim()) {
 					this._elIconOff!.classList.add(className.trim());

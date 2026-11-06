@@ -117,6 +117,10 @@ components.
 
 ### Attributes / properties
 
+After initialization, `label`, `labelOn`, `labelOff`, `iconOn`, and `iconOff`
+property setters also write their host attributes, following the button's
+`label` / `iconClass` pattern. Existing signal priority is unchanged.
+
 | Attribute (lowercase) | Property (camelCase) | Type | Default | Notes |
 |---|---|---|---|---|
 | `value` | `value` | `boolean` | `false` | Toggle state. Reflected to the host as the **`checked`** attribute (presence = ON) plus `aria-checked`. The `value` attribute itself is never written back. A bare `value` (empty string) resolves to `false`. While `receivestatevalue` is bound, its signal takes priority over static attribute and property writes; clearing the binding restores the current static `value` attribute (or `false` when absent). |
