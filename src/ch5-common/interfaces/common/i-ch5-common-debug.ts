@@ -20,7 +20,7 @@ export interface ICh5CommonForDebug {
      * "The default value is false. Used to get useful developer-related information about component behavior."
      * ]
      * @name debug
-     * @default true
+     * @default false
      * @attributeType "Boolean"
      */
     debug: TBoolAttribute;

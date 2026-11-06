@@ -43,7 +43,7 @@ import { ICh5ToggleAttributes } from "./i-ch5-toggle-attributes";
  *       "\tsize=\"${9:regular}\"",
  *       "\treceiveStateValue=\"${10:}\"",
  *       "\treceiveStateScriptLabelHTML=\"${11:}\"",
- *       "\tsendEventOnClick=\"${12:}\"",
+ *       "\tsendEventOnClick=\"${12:}\">",
  *       "</ch5-toggle>$0"
  *       ]
  *    },
