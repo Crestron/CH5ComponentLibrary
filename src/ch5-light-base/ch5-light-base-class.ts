@@ -1083,6 +1083,10 @@ export abstract class Ch5LightBaseClass extends HTMLElement {
 	 * is left untouched (and thus restorable when the signal is removed).
 	 */
 	protected applyShowSignal(shown: boolean): void {
+		const attributeValue = shown ? 'true' : 'false';
+		if (this.getAttribute('show') !== attributeValue) {
+			this.setAttribute('show', attributeValue);
+		}
 		this._hasReceiveStateShowValue = true;
 		this._ch5Properties.setValue<boolean>('show', shown);
 		this.handleShow();
