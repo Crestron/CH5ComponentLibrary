@@ -220,6 +220,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set receiveStateValue(val: string) {
 		this._ch5Properties.set<string>('receiveStateValue', val ?? '', this._onReceiveStateValueChange);
+		if (this._isInitialized) {
+			this.setAttribute('receivestatevalue', val ?? '');
+		}
 	}
 	public get receiveStateValue(): string {
 		return this._ch5Properties.get<string>('receiveStateValue');
@@ -231,6 +234,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set receiveStateScriptLabelHtml(val: string) {
 		this._ch5Properties.set<string>('receiveStateScriptLabelHtml', val ?? '', this._onReceiveStateScriptLabelHtmlChange);
+		if (this._isInitialized) {
+			this.setAttribute('receivestatescriptlabelhtml', val ?? '');
+		}
 	}
 	public get receiveStateScriptLabelHtml(): string {
 		return this._ch5Properties.get<string>('receiveStateScriptLabelHtml');
@@ -403,6 +409,8 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.subscribeReceiveStateValue();
 		this.subscribeReceiveStateScriptLabelHtml();
 
+		this.applyJoinOffsets();
+
 		// Legacy seeds the confirmed value from the initial attribute at connect.
 		this._confirmedValue = this.value;
 		if (!this.hasAttribute('tabindex')) {
@@ -434,6 +442,16 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	//#endregion
 
 	//#region Protected/Private Methods
+
+	private syncHostStringAttribute(attributeName: string, value: string): void {
+		if (value) {
+			if (this.getAttribute(attributeName) !== value) {
+				this.setAttribute(attributeName, value);
+			}
+		} else if (this.hasAttribute(attributeName)) {
+			this.removeAttribute(attributeName);
+		}
+	}
 
 	private setEnumHostAttribute(attributeName: string, value: unknown, validValues: readonly string[], defaultValue: string): void {
 		if (typeof value !== 'string') {
@@ -740,6 +758,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	private applySignalValue(value: boolean): void {
 		this.log('applySignalValue(', value, ')');
+		this.syncHostStringAttribute('value', value ? 'true' : 'false');
 		this._ch5Properties.set<boolean>('value', value, this._onValueChange);
 		this._confirmedValue = value;
 		this.clearValueSyncTimer();
@@ -777,8 +796,10 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	private applySignalScriptLabelHtml(value: string): void {
 		this.log('applySignalScriptLabelHtml(', value, ')');
+		const html = value ?? '';
+		this.syncHostStringAttribute('label', html);
 		// Use setValue to bypass the setter's signal-priority guard
-		this._ch5Properties.setValue<string>('label', value ?? '');
+		this._ch5Properties.setValue<string>('label', html);
 		this.handleLabel();
 	}
 
@@ -858,3 +879,4 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 // Module side-effects: register the custom element and signal attribute types on script load.
 Ch5Toggle.registerCustomElement();
 Ch5Toggle.registerSignalAttributeTypes();
+Ch5Toggle.registerSignalAttributeDefaults(Ch5Toggle.ELEMENT_NAME);
