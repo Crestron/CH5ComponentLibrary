@@ -461,11 +461,6 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.setAttribute(attributeName, validValues.indexOf(value) >= 0 ? value : defaultValue);
 	}
 
-	private getEnumHostAttribute<T extends string>(attributeName: string, validValues: readonly T[], defaultValue: T): T {
-		const value = this.getAttribute(attributeName);
-		return validValues.find(validValue => validValue === value) ?? defaultValue;
-	}
-
 	private createInternalHtml() {
 		this.log('createInternalHtml()');
 		this.clearComponentContent();
