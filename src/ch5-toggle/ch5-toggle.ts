@@ -102,14 +102,13 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 * Write-through target for the `receivestatescriptlabelhtml` signal.
 	 */
 	public set label(val: string) {
-		if (this.receiveStateScriptLabelHtml) {
-			return; // Signal has priority
-		}
 		let normalizedValue = val !== null && val !== void 0 ? String(val) : '';
 		if (normalizedValue) {
 			normalizedValue = this._getTranslatedValue('label', normalizedValue);
 		}
-		this._ch5Properties.set<string>('label', normalizedValue, this._onLabelChange);
+		if (!this.receiveStateScriptLabelHtml) {
+			this._ch5Properties.set<string>('label', normalizedValue, this._onLabelChange);
+		}
 		if (this._isInitialized) {
 			this.setAttribute('label', normalizedValue);
 		}
@@ -772,11 +771,13 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.log('handleReceiveStateScriptLabelHtml(', oldSignalName, ')');
 		this.clearSignalSubscription(oldSignalName);
 
-		const signalName = this.receiveStateScriptLabelHtml;
-		if (signalName && this.isConnected) {
-			this.subscribeReceiveStateScriptLabelHtml();
-		} else if (!signalName) {
-			this.label = this.getAttribute('label') ?? '';
+		if (this.receiveStateScriptLabelHtml) {
+			this._ch5Properties.set<string>('label', '', this._onLabelChange);
+			if (this.isConnected) {
+				this.subscribeReceiveStateScriptLabelHtml();
+			}
+		} else {
+			this._ch5Properties.set<string>('label', this.getAttribute('label') ?? '', this._onLabelChange);
 		}
 	}
 
@@ -798,9 +799,7 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.log('applySignalScriptLabelHtml(', value, ')');
 		const html = value ?? '';
 		this.syncHostStringAttribute('label', html);
-		// Use setValue to bypass the setter's signal-priority guard
-		this._ch5Properties.setValue<string>('label', html);
-		this.handleLabel();
+		this._ch5Properties.set<string>('label', html, this._onLabelChange);
 	}
 
 	/**
