@@ -317,6 +317,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 		this.log('ch5-toggle attributeChangedCallback(', attr, oldValue, newValue, ')');
 		switch (attr) {
 			case 'label':
+				if (this.receiveStateScriptLabelHtml) {
+					break;
+				}
 				this.label = newValue ?? '';
 				break;
 			case 'labelon':
