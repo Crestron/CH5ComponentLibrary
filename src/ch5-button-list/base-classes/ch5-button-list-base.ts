@@ -22,6 +22,7 @@ import { resizeObserver } from "../../ch5-core/resize-observer";
 import { Ch5AugmentVarSignalsNames } from '../../ch5-common/ch5-augment-var-signals-names';
 import { Ch5Signal } from "../../ch5-core/ch5-signal";
 import { Ch5SignalFactory } from "../../ch5-core/ch5-signal-factory";
+import { Ch5AttrsShow } from "../../ch5-custom-attrs/ch5-attrs-show";
 import _ from "lodash";
 
 export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttributes {
@@ -2128,6 +2129,9 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
         }
       }
     }
+    // Apply the current show state now instead of waiting for the async data-ch5-show processing,
+    // otherwise hidden buttons are measured as visible and the scrollbar class flickers.
+    Ch5AttrsShow.checkAndSubscribeToSignal(btnContainer);
     btnContainer.classList.add(this.nodeName.toLowerCase() + "--button-container");
     btnContainer.appendChild(btn);
     append ? this._elContainer.appendChild(btnContainer) : this._elContainer.prepend(btnContainer);
@@ -2643,7 +2647,8 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
   }
 
   protected initScrollbar() {
-
+    // Hidden (e.g. on another page): no size to measure, keep the current scrollbar state
+    if ((this.orientation === "horizontal" ? this._elContainer.scrollWidth : this._elContainer.scrollHeight) === 0) { return; }
     if (this.orientation === "horizontal" && this.dir === 'rtl') {
       const { scrollWidth, offsetWidth, scrollLeft } = this._elContainer;
       this.scrollbarDimension = Math.floor(offsetWidth / scrollWidth * 100);
