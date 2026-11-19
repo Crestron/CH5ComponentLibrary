@@ -2019,9 +2019,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
       }
     }
     loadedButtons = loadedButtons > this.numberOfItems ? this.numberOfItems : loadedButtons;
-    for (let index = 1; index < loadedButtons; index++) {
-      this.createButton(index);
-    }
+    this.createVisibleButtons(loadedButtons);
     if (this.endless) {
       this.orientation === 'horizontal' ? this._elContainer.scrollLeft = 5 : this._elContainer.scrollTop = 5;
     }
@@ -2062,9 +2060,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
       }
     }
     loadedButtons = loadedButtons > this.numberOfItems ? this.numberOfItems : loadedButtons;
-    for (let index = 1; index < loadedButtons; index++) {
-      this.createButton(index);
-    }
+    this.createVisibleButtons(loadedButtons);
     if (this.endless) {
       this.orientation === 'horizontal' ? this._elContainer.scrollLeft = 5 : this._elContainer.scrollTop = 5;
     }
@@ -2104,6 +2100,16 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
     if (isHidden) { btnContainer.classList.add('ch5-hide-dis'); }
     this.buttonWidth = width || this.buttonWidth;
     this.buttonHeight = height || this.buttonHeight;
+  }
+
+  // Create buttons after the ones already rendered until `count` of them are visible. Counting hidden buttons
+  // (receiveStateShow false) leaves the list short, buttonShow() then adds more, and that resize re-renders it endlessly.
+  private createVisibleButtons(count: number) {
+    let visibleButtons = Array.from(this._elContainer.children).filter(el => !el.classList.contains('ch5-hide-dis')).length;
+    for (let index = this._elContainer.children.length; index < this.numberOfItems && visibleButtons < count; index++) {
+      this.createButton(index);
+      if (!this._elContainer.lastElementChild?.classList.contains('ch5-hide-dis')) { visibleButtons++; }
+    }
   }
 
   private createButton(index: number, append: boolean = true) {
