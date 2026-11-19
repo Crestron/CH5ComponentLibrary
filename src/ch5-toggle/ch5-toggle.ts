@@ -254,6 +254,9 @@ export class Ch5Toggle extends Ch5LightBaseClass {
 	 */
 	public set sendEventOnClick(val: string) {
 		this._ch5Properties.set<string>('sendEventOnClick', val ?? '');
+		if (this._isInitialized) {
+			this.setAttribute('sendEventOnClick', val ?? '');
+		}
 	}
 	public get sendEventOnClick(): string {
 		return this._ch5Properties.get<string>('sendEventOnClick');
