@@ -24519,38 +24519,6 @@
           },
           {
             "documentation": [
-              "`onclean` attribute",
-              "***",
-              "Runs when a clean event is initiated."
-            ],
-            "value": [
-              "object"
-            ],
-            "name": "onclean",
-            "default": "null",
-            "hideWhen": [],
-            "showWhen": [],
-            "limits": [],
-            "attributeType": "String"
-          },
-          {
-            "documentation": [
-              "`ondirty` attribute",
-              "***",
-              "Runs when a dirty event is initiated."
-            ],
-            "value": [
-              "object"
-            ],
-            "name": "ondirty",
-            "default": "null",
-            "hideWhen": [],
-            "showWhen": [],
-            "limits": [],
-            "attributeType": "String"
-          },
-          {
-            "documentation": [
               "`class` attribute",
               "***",
               "This is a standard class HTML attribute."

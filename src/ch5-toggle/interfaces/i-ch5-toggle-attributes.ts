@@ -1,6 +1,5 @@
 import { ICh5CommonAttributesToggle } from "../../ch5-common/interfaces/i-ch5-common-attributes-toggle";
-import { TCh5ToggleHandleShape, TCh5ToggleOrientation, TCh5ToggleSize } from './t-ch5-toggle';
-import { TCh5CommonInputFeedbackModes } from "../../ch5-common-input/interfaces/t-ch5-common-input";
+import { TCh5ToggleHandleShape, TCh5ToggleSize } from './t-ch5-toggle';
 
 /**
  * @ignore
@@ -81,18 +80,6 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
   /**
    * @documentation
    * [
-   * "`orientation` attribute",
-   * "***",
-   * "The default value is horizontal. Possible values are 'horizontal' or 'vertical'. Sets the control elements in a horizontal or vertical orientation, For vertical alignment, it will apply a CSS class that will rotate the, component 90 degrees (-90 degrees counter clockwise)"
-   * ]
-   * @name orientation
-   * @default horizontal
-   * @attributeType "EnumeratedValue"
-   */
-  orientation: TCh5ToggleOrientation;
-  /**
-   * @documentation
-   * [
    * "`size` attribute",
    * "***",
    * "The default value is regular. Possible values are regular, x-small, small, large, x-large."
@@ -150,54 +137,4 @@ export interface ICh5ToggleAttributes extends ICh5CommonAttributesToggle {
    * @attributeType "Join"
    */
   sendEventOnClick: string;
-  /**
-   * @documentation
-   * [
-   * "`feedbackmode` attribute",
-   * "***",
-   * "feedbackMode sends the input text changes based on the attribute value. The default value for feedbackMode attribute is 'direct' Valid values: 'direct' and 'submit'."
-   * ]
-   * @name feedbackmode
-   * @default direct
-   * @attributeType "EnumeratedValue"
-   */
-  feedbackMode: TCh5CommonInputFeedbackModes;
-  /**
-  * @documentation
-  * [
-  * "`signalvaluesynctimeout` attribute",
-  * "***",
-  * "The default value is 1500. Defines the time between when the user clicks the ",
-  * "toggle and the time the toggle will check if the value is equal ",
-  * "with the value from the signal. If the value is not equal, it will apply ",
-  * "the value from the signal automatically. Apply only for feedbackMode direct."
-  *
-  * ]
-  * @name signalvaluesynctimeout
-  * @default 1500
-  * @attributeType "Integer"
-  */
-  signalValueSyncTimeout: string | number;
-  /**
-   * @documentation
-   * [
-   * "`onclean` attribute",
-   * "***",
-   * "Runs when a clean event is initiated."
-   * ]
-   * @name onclean
-   * @attributeType "String"
-   */
-  onclean: {};
-  /**
-   * @documentation
-   * [
-   * "`ondirty` attribute",
-   * "***",
-   * "Runs when a dirty event is initiated."
-   * ]
-   * @name ondirty
-   * @attributeType "String"
-   */
-  ondirty: {};
 }

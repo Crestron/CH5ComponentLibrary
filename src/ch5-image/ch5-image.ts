@@ -1117,7 +1117,7 @@ export class Ch5Image extends Ch5Common implements ICh5ImageAttributes {
 					this.setUrlByInput(urlValue as string);
 				}
 			} else {
-				const urlValue = (!_.isNil(value) && value !== "") ? value : this.getAttribute("url");
+				const urlValue = (!_.isNil(value) && value !== "") ? value : '';
 				this.setUrlByInput(urlValue as string);
 			}
 			if (this.canProcessUri()) {
@@ -1128,10 +1128,16 @@ export class Ch5Image extends Ch5Common implements ICh5ImageAttributes {
 
 
 	private setUrlByInput(url: string) {
-		this.logger.log("setUrlByInput url: ", url);
-		this._url = url;
-		this.setAttribute('url', this._url);
+		const nextUrl = url.trim();
+		this.logger.log("setUrlByInput url: ", nextUrl);
+		this._url = nextUrl;
+		if (this._url === '') {
+			this.removeAttribute('url');
+		} else {
+			this.setAttribute('url', this._url);
+		}
 		this._maybeLoadImage();
+		this._initRefreshRate();
 	}
 
 	public processUri(): void {
@@ -1457,6 +1463,8 @@ export class Ch5Image extends Ch5Common implements ICh5ImageAttributes {
 			this._imageWasLoaded = true;
 
 			this.info('image source ', this._img.src);
+		} else {
+			this._img?.removeAttribute('src');
 		}
 		// }
 	}

@@ -2861,7 +2861,7 @@ export class Ch5AdvancedButtonBase extends Ch5Common implements ICh5AdvancedButt
 				}
 
 				if (['last', 'bottom'].indexOf(this.iconPosition) >= 0) {
-					if (this._elIcon.parentNode !== (this._elButton as Node)) {
+					if (this._elIcon.parentNode !== (hasCheckbox === true ? this._elSpanForLabelIconImg : this._elButton) as Node) {
 						// if the icon element was not yet added to the button
 						if (hasCheckbox === true) {
 							this._elSpanForLabelIconImg.appendChild(this._elIcon);
@@ -2997,6 +2997,10 @@ export class Ch5AdvancedButtonBase extends Ch5Common implements ICh5AdvancedButt
 				}
 			}
 			this._elSpanForLabelIconImg.className = this.primaryCssClass + '--span' + ' ' + arrayListTwo.join(' ');
+			// the fill-type class must live on the span only; drop any copy left on the button
+			Ch5AdvancedButtonBase.ICON_URL_FILL_TYPE.forEach((cls) => {
+				this._elButton.classList.remove(`${this.primaryCssClass}--icon-url-fill-type-${cls}`);
+			});
 		} else {
 			for (let i = 0; i < this._listOfAllPossibleComponentCssClasses.length; i++) {
 				if (setOfCssClassesToBeAppliedForLabelAlignment.has(this._listOfAllPossibleComponentCssClasses[i])) {
