@@ -22,6 +22,7 @@ import { resizeObserver } from "../../ch5-core/resize-observer";
 import { Ch5AugmentVarSignalsNames } from '../../ch5-common/ch5-augment-var-signals-names';
 import { Ch5Signal } from "../../ch5-core/ch5-signal";
 import { Ch5SignalFactory } from "../../ch5-core/ch5-signal-factory";
+import { Ch5AttrsShow } from "../../ch5-custom-attrs/ch5-attrs-show";
 import _ from "lodash";
 
 export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttributes {
@@ -1344,8 +1345,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
     // endless is handled in endlessHelper method
     if (this.endless) {
       if (this.loadItems === "all") {
-        this.buttonWidth = this._elContainer.children[0].getBoundingClientRect().width;
-        this.buttonHeight = this._elContainer.children[0].getBoundingClientRect().height;
+        this.updateButtonSize();
         return this.endlessHelper();
       } else if (this.loadItems === "load-new") {
         return this.endlessHelperForNew();
@@ -1811,8 +1811,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
 
     if (this.buttonWidth === 0 || this.buttonHeight === 0) {
       this.createButton(0, false);
-      this.buttonWidth = this._elContainer.firstElementChild?.getBoundingClientRect().width || this.buttonWidth;
-      this.buttonHeight = this._elContainer.firstElementChild?.getBoundingClientRect().height || this.buttonHeight;
+      this.updateButtonSize();
     }
 
     // Remove all the children in the container
@@ -1908,12 +1907,10 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
     if (this.buttonWidth === 0 || this.buttonHeight === 0) {
       if (this._elContainer.children.length === 0) {
         this.createButton(0);
-        this.buttonWidth = this._elContainer.firstElementChild?.getBoundingClientRect().width || this.buttonWidth;
-        this.buttonHeight = this._elContainer.firstElementChild?.getBoundingClientRect().height || this.buttonHeight;
+        this.updateButtonSize();
         this._elContainer.firstElementChild?.remove();
       } else {
-        this.buttonWidth = this._elContainer.firstElementChild?.getBoundingClientRect().width || this.buttonWidth;
-        this.buttonHeight = this._elContainer.firstElementChild?.getBoundingClientRect().height || this.buttonHeight;
+        this.updateButtonSize();
       }
     }
 
@@ -1980,8 +1977,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
     // return if the button list contains more than one row or one column
     if ((this.orientation === 'horizontal' && this.rows !== 1) || (this.orientation === 'vertical' && this.columns !== 1)) { return; }
 
-    this.buttonWidth = this._elContainer.firstElementChild?.getBoundingClientRect().width || this.buttonWidth;
-    this.buttonHeight = this._elContainer.firstElementChild?.getBoundingClientRect().height || this.buttonHeight;
+    this.updateButtonSize();
 
     if (this.dir === 'rtl' && this.orientation === 'horizontal') {
       this._elContainer.scrollLeft = (value * this.buttonWidth) * -1;
@@ -2007,8 +2003,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
 
     // create first button and find the dimension of the button
     this.createButton(0);
-    this.buttonWidth = this._elContainer.children[0].getBoundingClientRect().width;
-    this.buttonHeight = this._elContainer.children[0].getBoundingClientRect().height;
+    this.updateButtonSize();
     let loadedButtons = 0;
     if (this.orientation === 'horizontal') {
       // Find the number of initial buttons which can be loaded based on container width
@@ -2024,9 +2019,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
       }
     }
     loadedButtons = loadedButtons > this.numberOfItems ? this.numberOfItems : loadedButtons;
-    for (let index = 1; index < loadedButtons; index++) {
-      this.createButton(index);
-    }
+    this.createVisibleButtons(loadedButtons);
     if (this.endless) {
       this.orientation === 'horizontal' ? this._elContainer.scrollLeft = 5 : this._elContainer.scrollTop = 5;
     }
@@ -2051,8 +2044,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
 
     // create first button and find the dimension of the button
     this.createButton(0);
-    this.buttonWidth = this._elContainer.children[0].getBoundingClientRect().width;
-    this.buttonHeight = this._elContainer.children[0].getBoundingClientRect().height;
+    this.updateButtonSize();
     let loadedButtons = 0;
     if (this.orientation === 'horizontal') {
       // Find the number of initial buttons which can be loaded based on container width
@@ -2068,9 +2060,7 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
       }
     }
     loadedButtons = loadedButtons > this.numberOfItems ? this.numberOfItems : loadedButtons;
-    for (let index = 1; index < loadedButtons; index++) {
-      this.createButton(index);
-    }
+    this.createVisibleButtons(loadedButtons);
     if (this.endless) {
       this.orientation === 'horizontal' ? this._elContainer.scrollLeft = 5 : this._elContainer.scrollTop = 5;
     }
@@ -2097,6 +2087,29 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
       this.orientation === "horizontal" ? this._elContainer.scrollLeft = 0 : this._elContainer.scrollTop = 0;
     }
     if (this.scrollToPosition > 0 && this.scrollToPosition < this.numberOfItems) { this.handleScrollToPositionForAll(this.scrollToPosition); }
+  }
+
+  // Measure the first button even if its show signal hides it (ch5-hide-dis), so sizes are never 0.
+  // The class is restored synchronously, so the button is never painted.
+  private updateButtonSize() {
+    const btnContainer = this._elContainer.firstElementChild;
+    if (!btnContainer) { return; }
+    const isHidden = btnContainer.classList.contains('ch5-hide-dis');
+    btnContainer.classList.remove('ch5-hide-dis');
+    const { width, height } = btnContainer.getBoundingClientRect();
+    if (isHidden) { btnContainer.classList.add('ch5-hide-dis'); }
+    this.buttonWidth = width || this.buttonWidth;
+    this.buttonHeight = height || this.buttonHeight;
+  }
+
+  // Create buttons after the ones already rendered until `count` of them are visible. Counting hidden buttons
+  // (receiveStateShow false) leaves the list short, buttonShow() then adds more, and that resize re-renders it endlessly.
+  private createVisibleButtons(count: number) {
+    let visibleButtons = Array.from(this._elContainer.children).filter(el => !el.classList.contains('ch5-hide-dis')).length;
+    for (let index = this._elContainer.children.length; index < this.numberOfItems && visibleButtons < count; index++) {
+      this.createButton(index);
+      if (!this._elContainer.lastElementChild?.classList.contains('ch5-hide-dis')) { visibleButtons++; }
+    }
   }
 
   private createButton(index: number, append: boolean = true) {
@@ -2128,6 +2141,9 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
         }
       }
     }
+    // Apply the current show state now instead of waiting for the async data-ch5-show processing,
+    // otherwise hidden buttons are measured as visible and the scrollbar class flickers.
+    Ch5AttrsShow.checkAndSubscribeToSignal(btnContainer);
     btnContainer.classList.add(this.nodeName.toLowerCase() + "--button-container");
     btnContainer.appendChild(btn);
     append ? this._elContainer.appendChild(btnContainer) : this._elContainer.prepend(btnContainer);
@@ -2643,7 +2659,8 @@ export class Ch5ButtonListBase extends Ch5Common implements ICh5ButtonListAttrib
   }
 
   protected initScrollbar() {
-
+    // Hidden (e.g. on another page): no size to measure, keep the current scrollbar state
+    if ((this.orientation === "horizontal" ? this._elContainer.scrollWidth : this._elContainer.scrollHeight) === 0) { return; }
     if (this.orientation === "horizontal" && this.dir === 'rtl') {
       const { scrollWidth, offsetWidth, scrollLeft } = this._elContainer;
       this.scrollbarDimension = Math.floor(offsetWidth / scrollWidth * 100);

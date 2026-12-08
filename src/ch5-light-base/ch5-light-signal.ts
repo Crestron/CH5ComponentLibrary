@@ -73,6 +73,47 @@ export class Ch5LightSignal {
 	}
 
 	/**
+	 * Show/hide pulses need false-to-true edges, whereas subscribe() forwards values.
+	 * Uses the core signal's prevValue to preserve legacy edge detection, including
+	 * initial delivery; optionally unwraps repeatdigital values for show pulses.
+	 * Tracks the binding before synchronous delivery to prevent reentrant duplicates,
+	 * then releases the returned key if the callback already removed the binding.
+	 */
+	public subscribeBooleanPulse(signalName: string, onPulse: () => void, acceptRepeatDigital = false): void {
+		if (!signalName) {
+			return;
+		}
+		if (this._subscriptions !== null) {
+			for (const subscription of this._subscriptions) {
+				if (subscription.signalName === signalName && subscription.signalType === 'boolean' && subscription.callback === onPulse) {
+					return;
+				}
+			}
+		}
+		const signal = Ch5SignalFactory.getInstance().getObjectAsBooleanSignal(Ch5Signal.getSubscriptionSignalName(signalName));
+		if (signal === null) {
+			return;
+		}
+		const subscription: ICh5LightSignalSubscription = {
+			signalName, signalType: 'boolean', subKey: '', callback: onPulse
+		};
+		(this._subscriptions ??= []).push(subscription);
+		subscription.subKey = signal.subscribe(value => {
+			const previousValue = signal.prevValue;
+			const previous = acceptRepeatDigital && typeof previousValue === 'object' && previousValue !== null
+				? (previousValue as { repeatdigital?: boolean }).repeatdigital : previousValue;
+			const current = acceptRepeatDigital && typeof value === 'object' && value !== null
+				? (value as { repeatdigital?: boolean }).repeatdigital : value;
+			if (previous === false && current === true) {
+				onPulse();
+			}
+		});
+		if (!this._subscriptions?.includes(subscription)) {
+			signal.unsubscribe(subscription.subKey);
+		}
+	}
+
+	/**
 	 * Publishes a PLAIN boolean to a Crestron signal (send/event direction), using the
 	 * RAW signal name and a plain `publish` (NOT the repeat-digital object form). Use
 	 * this for plain momentary/level digital sends such as the base's `sendEventOnShow`
