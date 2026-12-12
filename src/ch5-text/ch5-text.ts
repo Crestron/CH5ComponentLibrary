@@ -125,6 +125,13 @@ export class Ch5Text extends Ch5Common implements ICh5TextAttributes {
   public templateElement: HTMLTemplateElement = {} as HTMLTemplateElement;
   private scriptLabelHtml: string = '';
 
+  // Bounds the deferred re-measure in fitEllipsisForMultiline(). While the element or an
+  // ancestor is display:none the line height stays 0 but isConnected stays true, so an
+  // unbounded retry never stops. Once the element is shown, the in-viewport subscription
+  // and the container ResizeObserver trigger a fresh measurement. Same limit as Ch5ButtonBase.
+  private _multilineFitRetryCount = 0;
+  private static readonly MAX_MULTILINE_FIT_RETRIES = 8;
+
   //#endregion
 
   //#region Getters and Setters
@@ -456,19 +463,24 @@ export class Ch5Text extends Ch5Common implements ICh5TextAttributes {
   public fitEllipsisForMultiline() {
     let numberOfLines = 0;
     const lineHeight = this.getLineHeightSuper(this._elSpan);
-    const containerStyle = window.getComputedStyle(this._elContainer);
-    const topAndBottomPadding = parseFloat(containerStyle.paddingTop) + parseFloat(containerStyle.paddingBottom);
-    const containerHeight = this.getContainerHeight(this._elContainer) - topAndBottomPadding;
     // On reconnect (e.g. after page navigation) the span may not be laid out yet, so
     // offsetHeight (lineHeight) is 0. Dividing by it yields Infinity and Infinity * 0 => NaN,
     // producing "max-height: NaNpx" and breaking word wrapping. Defer the calculation to the
-    // next animation frame (debounced) until the span reports a valid line height.
+    // next animation frame (debounced) until the span reports a valid line height, up to
+    // MAX_MULTILINE_FIT_RETRIES times: a hidden element reports 0 for as long as it is hidden.
     if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
-      if (this.isConnected) {
+      if (this.isConnected && this._multilineFitRetryCount < Ch5Text.MAX_MULTILINE_FIT_RETRIES) {
+        this._multilineFitRetryCount++;
         window.requestAnimationFrame(() => this.debounceHandleMultilineSupport());
+      } else {
+        this._multilineFitRetryCount = 0;
       }
       return;
     }
+    this._multilineFitRetryCount = 0;
+    const containerStyle = window.getComputedStyle(this._elContainer);
+    const topAndBottomPadding = parseFloat(containerStyle.paddingTop) + parseFloat(containerStyle.paddingBottom);
+    const containerHeight = this.getContainerHeight(this._elContainer) - topAndBottomPadding;
     if (containerHeight < lineHeight) {
       numberOfLines = 1
     } else {
